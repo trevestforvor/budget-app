@@ -1,8 +1,11 @@
+import AsyncHTTPClient
 import BudgetKit
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import NIOCore
+import NIOPosix
 
 /// The Models card's Test: tries a model the way its job uses it — Ask's chat completion with a one-word question,
 /// categorizing's `/v1/systemone` (or Jev) with a made-up coffee charge — and lists the models a chat server offers.
@@ -148,7 +151,8 @@ enum ModelCheck {
         let started = Date()
         do {
             let response = try await within(timeout) {
-                try await OpenAIChatModel(baseURL: base, model: model, apiKey: key, zeroRetention: zeroRetention)
+                try await OpenAIChatModel(baseURL: base, model: model, apiKey: key, zeroRetention: zeroRetention,
+                                          transport: AHCTransport.shared)
                     .complete(ChatRequest(messages: [.system("Reply with one word."), .user("Say OK.")], maxTokens: 32))
             }
             let said = (response.message.content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -170,14 +174,14 @@ enum ModelCheck {
 
     /// Categorizing's check on a local decision server: a made-up coffee charge to `/v1/systemone` at `base`.
     static func decision(base: URL, key: String?) async -> Outcome {
-        await decide(SystemOneDecisionModel(transport: .selfHosted(baseURL: base, model: "clef", apiKey: key)),
+        await decide(SystemOneDecisionModel(transport: .selfHosted(baseURL: base, model: "clef", apiKey: key), httpTransport: AHCTransport.shared),
                      address: base.absoluteString, label: nil, path: "/v1/systemone", key: key, decision: true)
     }
 
     /// Jev's check, through OpenRouter (the address is always OpenRouter's).
     static func jev(key: String?, zeroRetention: Bool) async -> Outcome {
         guard let key else { return Outcome(ok: false, detail: "Jev needs an OpenRouter key.") }
-        return await decide(SystemOneDecisionModel(transport: .openRouter(apiKey: key, zeroDataRetention: zeroRetention)),
+        return await decide(SystemOneDecisionModel(transport: .openRouter(apiKey: key, zeroDataRetention: zeroRetention), httpTransport: AHCTransport.shared),
                             address: "OpenRouter", label: "Jev", path: "OpenRouter", key: key, decision: false)
     }
 
@@ -203,8 +207,8 @@ enum ModelCheck {
         var request = URLRequest(url: OpenAIChatModel.apiRoot(base).appending(path: "models"))
         request.timeoutInterval = 15
         if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await AHCTransport.shared.send(request),
+              response.statusCode == 200 else { return nil }
         return modelNames(data, toolsOnly: toolsOnly)
     }
 
@@ -314,6 +318,20 @@ enum ModelCheck {
             default: return error.localizedDescription
             }
         }
+        if let error = error as? HTTPClientError {
+            if [HTTPClientError.deadlineExceeded, .readTimeout].contains(error) {
+                return "No answer in time. It may still be loading the model; try again in a minute."
+            }
+            return "Can't reach that server. Is it running?"
+        }
+        if error is NIOConnectionError || error is IOError || error is ChannelError || error is POSIXError {
+            return "Can't reach that server. Is it running?"
+        }
+        if error is SocketAddressError { return "Can't find that server. Check the address." }
+#if canImport(Network)
+        if error is HTTPClient.NWPOSIXError { return "Can't reach that server. Is it running?" }
+        if error is HTTPClient.NWTLSError { return "Couldn't make a secure connection to that server." }
+#endif
         if let error = error as? DecisionError, case let .malformed(what) = error {
             return "It answered, but not the way Budget expects: \(what.prefix(160))"
         }

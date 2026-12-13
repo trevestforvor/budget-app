@@ -867,7 +867,8 @@ struct ModelSettingsTests {
             try await client.execute(uri: "/dash/models/test", method: .post, headers: ModelFixtures.write,
                                      body: TestServer.body(#"{"draft":{"kind":"decision","address":"http://127.0.0.1:9"}}"#)) { response in
                 let draft = try #require(try ModelFixtures.json(response)["draft"] as? [String: Any])
-                #expect(draft["ok"] as? Bool == false && (draft["detail"] as? String)?.contains("Can't reach") == true)
+                #expect(draft["ok"] as? Bool == false && (draft["detail"] as? String)?.contains("Can't reach") == true,
+                        "\(draft["detail"] as? String ?? "No error detail")")
             }
             try await client.execute(uri: "/dash/models/test", method: .post, headers: ModelFixtures.write,
                                      body: TestServer.body(#"{"draft":{"kind":"chat","address":"https://user:pw@x.example","model":"m"}}"#)) { response in
@@ -920,7 +921,8 @@ struct ModelSettingsTests {
                 #expect((report["chat"] as? [String: Any])?.keys.sorted() == ["environment"])
                 #expect((report["decision"] as? [String: Any])?.keys.sorted() == ["chat"])
                 let chat = (report["chat"] as? [String: Any])?["environment"] as? [String: Any]
-                #expect((chat?["detail"] as? String)?.contains("Can't reach") == true)
+                #expect((chat?["detail"] as? String)?.contains("Can't reach") == true,
+                        "\(chat?["detail"] as? String ?? "No error detail")")
             }
         }
     }

@@ -158,16 +158,17 @@ public struct OpenAIChatModel: ChatModel {
     /// On OpenRouter, route only to providers that keep nothing (Jev's `zdr` and `data_collection: deny`). Ignored elsewhere.
     public let zeroRetention: Bool
     private let apiKey: String?
-    private let session: URLSession
+    private let transport: any HTTPTransport
 
     /// `dialect` defaults to what the address says (`ChatDialect.detect`).
-    public init(baseURL: URL, model: String, apiKey: String? = nil, dialect: ChatDialect? = nil, zeroRetention: Bool = false, session: URLSession = .shared) {
+    public init(baseURL: URL, model: String, apiKey: String? = nil, dialect: ChatDialect? = nil, zeroRetention: Bool = false,
+                session: URLSession = .shared, transport: (any HTTPTransport)? = nil) {
         self.baseURL = baseURL
         self.model = model
         self.apiKey = apiKey
         self.dialect = dialect ?? .detect(baseURL)
         self.zeroRetention = zeroRetention
-        self.session = session
+        self.transport = transport ?? URLSessionTransport(session: session)
     }
 
     public var label: String { model }
@@ -279,8 +280,8 @@ public struct OpenAIChatModel: ChatModel {
             if let apiKey { urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
             urlRequest.httpBody = try sent.data()
             urlRequest.timeoutInterval = request.thinking ? 300 : 120
-            let (data, response) = try await session.data(for: urlRequest)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let (data, response) = try await transport.send(urlRequest)
+            let status = response.statusCode
             if (200..<300).contains(status) {
                 // Only what the retry proved is remembered.
                 if refused != known { RefusedChatFields.shared.set(refused, for: key) }

@@ -140,13 +140,14 @@ public struct SystemOneDecisionModel: DecisionModel {
     /// Extra top-level request fields for self-hosted engines, e.g. the jevshim's
     /// `"system2": "off"` (Jev itself has no such field, so these are never sent to Jev).
     public let extraFields: [String: JSONValue]
-    private let session: URLSession
+    private let httpTransport: any HTTPTransport
 
-    public init(transport: Transport, maxConcurrent: Int = 4, extraFields: [String: JSONValue] = [:], session: URLSession = .shared) {
+    public init(transport: Transport, maxConcurrent: Int = 4, extraFields: [String: JSONValue] = [:], session: URLSession = .shared,
+                httpTransport: (any HTTPTransport)? = nil) {
         self.transport = transport
         self.maxConcurrent = max(1, maxConcurrent)
         self.extraFields = extraFields
-        self.session = session
+        self.httpTransport = httpTransport ?? URLSessionTransport(session: session)
     }
 
     public var label: String {
@@ -235,8 +236,8 @@ public struct SystemOneDecisionModel: DecisionModel {
         urlRequest.timeoutInterval = 60
         var attempt = 0
         while true {
-            let (data, response) = try await session.data(for: urlRequest)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let (data, response) = try await httpTransport.send(urlRequest)
+            let status = response.statusCode
             if (200..<300).contains(status) {
                 return try Self.parse(try JSONValue.parse(data), questions: request.questions, fallbackModel: endpoint.model)
             }

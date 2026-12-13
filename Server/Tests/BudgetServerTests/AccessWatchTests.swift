@@ -161,6 +161,6 @@ struct AccessWatchTests {
             .hasPrefix("3 requests reached your server from 203.0.113.9 and 1 more "))
     }
 
-    @Test("Server version is 0.6.3")
-    func version() { #expect(BudgetServerVersion.current == "0.6.4") }
+    @Test("Server version is 0.6.5")
+    func version() { #expect(BudgetServerVersion.current == "0.6.5") }
 }

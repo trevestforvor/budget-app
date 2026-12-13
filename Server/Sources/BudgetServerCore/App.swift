@@ -62,14 +62,17 @@ public enum BudgetServerApp {
     static func models(_ snapshot: ModelSnapshot) -> ((any ChatModel)?, DecisionRouting) {
         var routing = DecisionRouting()
         if let url = snapshot.decisionURL {
-            routing.local = SystemOneDecisionModel(transport: .selfHosted(baseURL: url, model: "clef", apiKey: snapshot.decisionKey))
+            routing.local = SystemOneDecisionModel(transport: .selfHosted(baseURL: url, model: "clef", apiKey: snapshot.decisionKey),
+                                                  httpTransport: AHCTransport.shared)
         }
         if let key = snapshot.openRouterKey {
-            routing.jev = SystemOneDecisionModel(transport: .openRouter(apiKey: key, zeroDataRetention: snapshot.zeroRetention))
+            routing.jev = SystemOneDecisionModel(transport: .openRouter(apiKey: key, zeroDataRetention: snapshot.zeroRetention),
+                                                httpTransport: AHCTransport.shared)
         }
         // The same "only providers that keep nothing" as Jev, when the chat model is on OpenRouter too.
         let chat = snapshot.chatURL.map {
-            OpenAIChatModel(baseURL: $0, model: snapshot.chatName, apiKey: snapshot.chatKey, zeroRetention: snapshot.zeroRetention) as any ChatModel
+            OpenAIChatModel(baseURL: $0, model: snapshot.chatName, apiKey: snapshot.chatKey, zeroRetention: snapshot.zeroRetention,
+                            transport: AHCTransport.shared) as any ChatModel
         }
         return (chat, routing)
     }
