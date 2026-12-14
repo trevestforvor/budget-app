@@ -60,8 +60,7 @@ final class SettingsUITests: XCTestCase {
         link.tap()
     }
 
-    func testReviewCardImport() {
-        launch()
+    private func openCardImport() {
         open("settingsCardBenefits")
         let menu = element("benefitsImport")
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
@@ -69,6 +68,32 @@ final class SettingsUITests: XCTestCase {
         let account = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Gold'")).firstMatch
         XCTAssertTrue(account.waitForExistence(timeout: 5))
         account.tap()
+    }
+
+    func testSyncFromBankDashboard() {
+        launch(["-demoPortal"])
+        openCardImport()
+        let sync = element("portalSync")
+        XCTAssertTrue(sync.waitForExistence(timeout: 8))
+        XCTAssertTrue(sync.isEnabled)
+        sync.tap()
+        XCTAssertTrue(element("Stop looking").waitForExistence(timeout: 3))
+        sync.tap()
+        XCTAssertTrue(text(containing: "Search stopped").waitForExistence(timeout: 3))
+        sync.tap()
+        let save = element("saveBenefitImport")
+        XCTAssertTrue(save.waitForExistence(timeout: 14))
+        XCTAssertEqual(save.label, "Save 2")
+        XCTAssertTrue(text(containing: "Neighborhood Books").exists)
+        save.tap()
+        XCTAssertTrue(text(containing: "Synced 1 benefit").waitForExistence(timeout: 8))
+        element("Done").tap()
+        XCTAssertTrue(reveal(text(containing: "City Bike Credit")).exists)
+    }
+
+    func testReviewCardImport() {
+        launch()
+        openCardImport()
         let field = element("benefitImportText")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()

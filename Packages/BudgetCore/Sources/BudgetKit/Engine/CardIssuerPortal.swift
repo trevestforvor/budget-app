@@ -23,6 +23,10 @@ public struct CardIssuerPortal: Hashable, Sendable {
         Self("Wells Fargo", "wellsfargo.com"),
     ]
 
+    #if DEBUG && targetEnvironment(simulator)
+    public static let simulated = Self("Simulated issuer", "bank.example")
+    #endif
+
     public static func find(_ institution: String) -> Self? {
         let words = institution.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
         return directory.first { portal in

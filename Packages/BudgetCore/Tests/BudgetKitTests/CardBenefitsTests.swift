@@ -392,6 +392,27 @@ struct CardBenefitsTests {
         #expect(after.totalRedeemedThisYear == .zero)
     }
 
+    @Test("Live portal previews wait for content but never ignore a card conflict")
+    func portalPreview() throws {
+        let now = Self.date(2026, 9, 20)
+        func preview(_ headers: [String], _ blocks: [String]) throws -> PortalSyncPayload? {
+            try PortalReader.preview(headers: headers, blocks: blocks, accountID: "card", issuer: "Example CU", now: now)
+        }
+        #expect(try preview([], ["Balance\n$30", "Loading…"]) == nil)
+        #expect(throws: BudgetAPIError.self) { try preview(["Everyday ··1001", "Everyday ··1002"], []) }
+        let result = try #require(try preview(["Everyday ··1001"], [
+            "City Ride\n$4 earned\n$6 to go",
+            "Bookshop\n$10 statement credit on a purchase of $60 or more",
+            "Neighborhood Cafe\nEarn 15% cash back with a $7.50 cash back maximum",
+        ]))
+        #expect(result.detectedCardMask == "1001")
+        #expect(result.benefits.first?.limit == Money(10))
+        #expect(result.offers.first?.rewardAmount == Money(10))
+        #expect(result.offers.first?.minSpend == Money(60))
+        #expect(result.offers.last?.rewardPercent == 15)
+        #expect(result.offers.last?.maxReward == Money(7.50))
+    }
+
     @Test("Read previously unknown meters, unique same-merchant offers, and explicit enrollment")
     func discoverAndRepeat() throws {
         let now = Self.date(2026, 9, 20)

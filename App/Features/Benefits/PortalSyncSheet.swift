@@ -15,7 +15,12 @@ struct PortalSyncSheet: View {
     @State private var review: PortalSyncPayload?
     @State private var message: String?
 
-    private var issuer: CardIssuerPortal? { CardIssuerPortal.find(account.institution) }
+    private var issuer: CardIssuerPortal? {
+        #if DEBUG && targetEnvironment(simulator)
+        if PortalDemo.isEnabled { return .simulated }
+        #endif
+        return CardIssuerPortal.find(account.institution)
+    }
     private var sameBank: [Account] {
         cards.filter { CardIssuerPortal.sameIssuer($0.institution, account.institution) }
     }
@@ -24,7 +29,7 @@ struct PortalSyncSheet: View {
         NavigationStack {
             VStack(spacing: DSSpace.sm) {
                 if let issuer, !usePaste {
-                    PortalBrowser(issuer: issuer, onRead: read, onFailure: { message = $0 })
+                    PortalBrowser(issuer: issuer, account: account, message: $message, onReview: present)
                 } else {
                     Form {
                         Section {
@@ -43,7 +48,7 @@ struct PortalSyncSheet: View {
                     }
                     .scrollContentBackground(.hidden)
                 }
-                if let message {
+                if let message, issuer == nil || usePaste {
                     Text(message)
                         .dsFont(.callout)
                         .foregroundStyle(Color.ds.ink)
@@ -77,26 +82,26 @@ struct PortalSyncSheet: View {
 
     private func readPaste() {
         let blocks = pastedText.split(separator: /\r?\n[ \t]*\r?\n/).map(String.init)
-        read([], blocks)
-    }
-
-    private func read(_ headers: [String], _ blocks: [String]) {
-        message = nil
         do {
-            var draft = try PortalReader.read(headers: headers, blocks: blocks, accountID: account.id,
-                                              issuer: account.institution, now: AppClock.now)
-            if let mask = draft.detectedCardMask {
-                let matching = sameBank.filter { CardIssuerPortal.matches(mask: $0.mask, detected: mask) }
-                guard matching.count == 1, let matched = matching.first else {
-                    message = "The last digits don’t identify a single linked card here. Check your accounts or paste the details for the selected card."
-                    return
-                }
-                draft.accountID = matched.id
-                draft.issuer = matched.institution
-            }
-            review = draft
+            present(try PortalReader.read(blocks: blocks, accountID: account.id,
+                                          issuer: account.institution, now: AppClock.now))
         } catch {
             message = error.localizedDescription
         }
+    }
+
+    private func present(_ payload: PortalSyncPayload) {
+        message = nil
+        var draft = payload
+        if let mask = draft.detectedCardMask {
+            let matching = sameBank.filter { CardIssuerPortal.matches(mask: $0.mask, detected: mask) }
+            guard matching.count == 1, let matched = matching.first else {
+                message = "The last digits don’t identify a single linked card here. Check your accounts or paste the details for the selected card."
+                return
+            }
+            draft.accountID = matched.id
+            draft.issuer = matched.institution
+        }
+        review = draft
     }
 }

@@ -5,9 +5,20 @@ import Foundation
 public enum PortalReader {
     public static func read(headers: [String] = [], blocks: [String], accountID: String, issuer: String,
                             now: Date, calendar: Calendar = .current) throws -> PortalSyncPayload {
+        guard let draft = try preview(headers: headers, blocks: blocks, accountID: accountID, issuer: issuer,
+                                      now: now, calendar: calendar) else {
+            throw BudgetAPIError.rejected("No supported credits or offers found. Open one card’s benefits or offers, or paste the details instead.")
+        }
+        return draft
+    }
+
+    /// A bank can paint empty placeholders before the terms arrive. Only an empty
+    /// result is retryable. Card conflicts must stop the search immediately.
+    public static func preview(headers: [String], blocks: [String], accountID: String, issuer: String,
+                               now: Date, calendar: Calendar = .current) throws -> PortalSyncPayload? {
         var result = PortalSyncPayload(accountID: accountID, issuer: issuer, syncedAt: now)
-        for header in headers.prefix(20) where header.count <= 120 {
-            for match in header.matches(of: /(?i)(?:ending(?: in)?|[•*]{2,}|\.{3}|…|\s-)\s*(\d{4,5})\b/) {
+        for header in headers.prefix(40) where header.count <= 120 {
+            for match in header.matches(of: /(?i)(?:ending(?: in)?|[•*·]{2,}|\.{3}|…|\s-)\s*(\d{4,5})\b/) {
                 let mask = String(match.1)
                 if let previous = result.detectedCardMask, previous != mask {
                     throw BudgetAPIError.rejected("More than one card is visible. Open a single card’s benefits and try again.")
@@ -45,10 +56,7 @@ public enum PortalReader {
             }
         }
         let (clean, _) = PortalPayloadSanitizer.sanitize(result)
-        guard !clean.benefits.isEmpty || !clean.offers.isEmpty else {
-            throw BudgetAPIError.rejected("No supported credits or offers found. Open one card’s benefits or offers, or paste the details instead.")
-        }
-        return clean
+        return clean.benefits.isEmpty && clean.offers.isEmpty ? nil : clean
     }
 
     private static func amount(_ value: Substring) -> Money? {
@@ -70,7 +78,7 @@ public enum PortalReader {
             return (remaining ? b - a : a, b)
         }
         if between.contains(/(?i)^\s*(used|earned|redeemed|received)\b/) {
-            if after.contains(/(?i)^\s*(remaining|left|available)\b/) { return (a, a + b) }
+            if after.contains(/(?i)^\s*(remaining|left|available|to go)\b/) { return (a, a + b) }
             if after.contains(/(?i)^\s*(limit|total|maximum)\b/) { return (a, b) }
         }
         if before.contains(/(?i)(used|earned|redeemed|received):?\s*$/) {
@@ -93,11 +101,12 @@ public enum PortalReader {
     private static func offer(name: String, text: String, enrolled: Bool, calendar: Calendar) -> PortalSyncedOffer? {
         let headline = text.split(separator: /(?i)\s+(?:expires?|valid (?:through|until)|not added|add to card|added to card|not enrolled|enrolled|offer added|already added|activate now|not activated|activated)\b/).first.map(String.init) ?? ""
         guard headline.count <= 160 else { return nil }
-        let minimum = headline.firstMatch(of: /(?i)\bspend(?:ing)?\s+(?:at least\s+)?\$\s*([\d,]+(?:\.\d{1,2})?)/).flatMap { amount($0.1) }
+        let minimum = headline.firstMatch(of: /(?i)\b(?:spend(?:ing)?|purchase of)\s+(?:at least\s+)?\$\s*([\d,]+(?:\.\d{1,2})?)/).flatMap { amount($0.1) }
         let cap = headline.firstMatch(of: /(?i)\b(?:up to|max(?:imum)?(?: of)?)\s*\$\s*([\d,]+(?:\.\d{1,2})?)/).flatMap { amount($0.1) }
+            ?? headline.firstMatch(of: /(?i)\$\s*([\d,]+(?:\.\d{1,2})?)\s+(?:cash\s*back\s+)?maximum\b/).flatMap { amount($0.1) }
         let percent = headline.firstMatch(of: /(?i)(?:^|[^\d.])(\d{1,3})\s*%\s*(?:cash\s*)?(?:back|off)\b/).flatMap { Int($0.1) }
         let reward = headline.firstMatch(of: /(?i)\b(?:get|earn|receive|save)\s+\$\s*([\d,]+(?:\.\d{1,2})?)/).flatMap { amount($0.1) }
-            ?? headline.firstMatch(of: /(?i)\$\s*([\d,]+(?:\.\d{1,2})?)\s+(?:cash\s*)?(?:back|off)\b/).flatMap { amount($0.1) }
+            ?? headline.firstMatch(of: /(?i)\$\s*([\d,]+(?:\.\d{1,2})?)\s+(?:(?:cash\s*)?(?:back|off)|statement credit)\b/).flatMap { amount($0.1) }
         guard reward != nil || percent.map({ (1...100).contains($0) }) == true else { return nil }
         var expiry: Date?
         if let date = text.firstMatch(of: /(?i)\b(?:expires?(?: on)?|valid (?:through|until))[: ]+(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})\b/),

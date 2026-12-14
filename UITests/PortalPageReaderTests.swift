@@ -4,6 +4,56 @@ import XCTest
 /// Exercise real WebKit layout and isolated script execution with a local, simulated response.
 @MainActor
 final class PortalPageReaderTests: XCTestCase {
+    private func inspect(_ body: String) async throws -> PortalPageReader.Tiles? {
+        let page = WebPage()
+        let url = try XCTUnwrap(URL(string: "https://secure.bank.example/dashboard"))
+        for try await _ in page.load(simulatedRequest: URLRequest(url: url), responseHTML: body) {}
+        return try await PortalPageReader.scan(page, domain: "bank.example", findList: true)
+    }
+
+    func testListDiscoveryIsReadOnlyAndScoped() async throws {
+        let unsafe = """
+        <a href="https://outside.example/offers">View offers</a>
+        <a href="https://other.bank.example/offers">View offers</a>
+        <a href="/offers?enroll=yes">See all offers</a>
+        <a href="/activate/offers">See all offers</a>
+        <a href="/offers/add">See all offers</a>
+        <a href="/offers">Add to card</a>
+        <a hidden href="/offers">View offers</a>
+        <button onclick="document.body.innerHTML='changed'">See all offers</button>
+        <article><h3>Gallery</h3>Get $10 back</article>
+        """
+        let controls = try await inspect(unsafe)
+        XCTAssertNil(controls?.listURL)
+        XCTAssertEqual(controls?.listLabel, "See all offers")
+        XCTAssertEqual(controls?.blocks, ["Gallery\nGet $10 back"])
+        let amex = "<section><h2>Amex Offers &amp; Benefits</h2><a href='/en-us/account/offers'>View All</a></section>"
+        let found = try await inspect(unsafe + amex)
+        XCTAssertEqual(found?.listURL?.absoluteString, "https://secure.bank.example/en-us/account/offers")
+        XCTAssertEqual(found?.expandsOffers, true)
+        let multiple = try await inspect(amex + "<a href='/card-benefits'>Card benefits</a>")
+        XCTAssertNil(multiple?.listURL)
+    }
+
+    func testMobileLayoutsAndSignInInWebComponent() async throws {
+        let body = """
+        <button aria-label="Bookshop, 15% cash back">Details</button>
+        <div class="deal"><img alt="Gallery logo" width="28" height="28"><span>Spend $20, get $5 back</span></div>
+        <div class="reward"><span>Corner Shop</span> <span>10% back</span></div>
+        <div id="container"></div>
+        <script>
+          const root = document.querySelector('#container').attachShadow({mode:'open'});
+          root.innerHTML = '<article><h3>City Bike</h3><p>$4 of $10 used</p></article>';
+        </script>
+        """
+        let result = try await inspect(body)
+        let tiles = try XCTUnwrap(result)
+        XCTAssertEqual(Set(tiles.blocks), ["Bookshop\n15% cash back", "Gallery\nSpend $20, get $5 back",
+                                           "Corner Shop\n10% back", "City Bike\n$4 of $10 used"])
+        let challenge = try await inspect(body + "<script>root.innerHTML += '<input autocomplete=one-time-code>';</script>")
+        XCTAssertNil(challenge)
+    }
+
     func testReadOnlyTiles() async throws {
         let page = WebPage()
         let url = try XCTUnwrap(URL(string: "https://bank.example/offers"))
