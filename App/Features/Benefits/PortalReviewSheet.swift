@@ -20,6 +20,7 @@ struct PortalReviewSheet: View {
     let draft: PortalSyncPayload
     let accounts: [Account]
     let profiles: [CardBenefitProfile]
+    let incompleteCredits: Bool
     let onSaved: (PortalSyncReport) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -30,10 +31,11 @@ struct PortalReviewSheet: View {
     @State private var error: String?
 
     init(draft: PortalSyncPayload, accounts: [Account], profiles: [CardBenefitProfile],
-         onSaved: @escaping (PortalSyncReport) -> Void) {
+         incompleteCredits: Bool, onSaved: @escaping (PortalSyncReport) -> Void) {
         self.draft = draft
         self.accounts = accounts
         self.profiles = profiles
+        self.incompleteCredits = incompleteCredits
         self.onSaved = onSaved
         _accountID = State(initialValue: draft.accountID)
         _meters = State(initialValue: Self.meters(for: draft.accountID, draft: draft, profiles: profiles))
@@ -76,13 +78,18 @@ struct PortalReviewSheet: View {
                     Text("Only the selected details go to your Budget server. Saving doesn’t activate offers or enroll you in perks.")
                 }
 
+                if incompleteCredits {
+                    Label("Some Amex credits were skipped because the remaining amount for this period was unclear. You can add them manually.", systemImage: "info.circle")
+                        .dsFont(.callout)
+                }
+
                 if !meters.isEmpty {
                     Section("Benefits") {
                         ForEach($meters) { $meter in
                             VStack(alignment: .leading, spacing: DSSpace.xs) {
                                 Toggle(isOn: $meter.include) {
                                     Text(meter.existing?.name ?? meter.item.name)
-                                    Text("\(meter.item.used.formatted()) of \(meter.item.limit.formatted()) used")
+                                    Text("\((meter.item.limit - meter.item.used).formatted()) left · \(meter.item.used.formatted()) of \(meter.item.limit.formatted()) used")
                                 }
                                 if let enrolled = meter.item.enrolled {
                                     Text(enrolled ? "Enrolled" : "Enrollment required").dsFont(.caption)
