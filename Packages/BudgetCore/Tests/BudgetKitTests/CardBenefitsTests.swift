@@ -413,6 +413,111 @@ struct CardBenefitsTests {
         #expect(result.offers.last?.maxReward == Money(7.50))
     }
 
+    @Test("Title limits require a matching usage period and explicit credit progress")
+    func creditProgress() throws {
+        let draft = try PortalReader.read(blocks: [
+            "$200 Travel Credit\n$35 used this year",
+            "$200 Airline Fee Credit\nEnrolled\n$165 remaining this year",
+            "$120 Annual Dining Credit\nProgress: $5.50 of $10 used this month",
+            "$25 Monthly Transit Credit\nRemaining: $8.50 this month",
+            "Music Credit\n$15.50 of $20 remaining this quarter",
+            "Museum Credit\nYou’ve used $12 out of $30 this year.",
+            "Garden Credit\n$8 remaining, $2 used twice a year",
+            "Bookshop\nGet 15% back. Three days left",
+        ], accountID: "card", issuer: "Amex", now: Self.date(2026, 9, 20))
+        #expect(draft.offers.map(\.rewardPercent) == [15])
+        #expect(draft.benefits.map(\.used) == [Money(35), Money(35), Money(5.50), Money(16.50), Money(4.50), Money(12), Money(2)])
+        #expect(draft.benefits.map(\.limit) == [Money(200), Money(200), Money(10), Money(25), Money(20), Money(30), Money(10)])
+        #expect(draft.benefits.map(\.periodLabel) == ["calendarYear", "calendarYear", "monthly", "monthly", "quarterly", "calendarYear", "semiAnnual"])
+        #expect(draft.benefits.first?.name == "Travel Credit")
+        #expect(draft.benefits.first { $0.name == "Airline Fee Credit" }?.enrolled == true)
+    }
+
+    @Test("Unclear credits, marketing and spend trackers never produce a reading or a merchant offer")
+    func rejectAmbiguousCreditProgress() throws {
+        let preview = try PortalReader.preview(headers: [], blocks: [
+            "$120 Dining Credit\n$5 used this month",
+            "$120 Annual Dining Credit\n$5 used this month",
+            "$120 Annual Dining Credit\n$5 of $120 used this month",
+            "$120 Dining Credit\n$5 of $10 used this month and this year",
+            "$120 Dining Credit\n$5 remaining",
+            "$200 Travel Credit\nEnrolled",
+            "$200 Travel Credit\nEarn $200 in statement credits each year",
+            "$200 Travel Credit\nGet $35 remaining this year",
+            "$200 Travel Credit\n$300 remaining this year",
+            "$200 Travel Credit\n$30 of $250 used this year",
+            "$200 Travel Credit\n$220 of $200 remaining",
+            "$200 Travel Credit\n50% used this year",
+            "Points\n$20 of $100 used",
+            "Welcome bonus\n$200 of $300 spent to get $10 back",
+            "Sign-up bonus\n$35 of $200",
+            "Minimum spend\n$50 used, $100 remaining",
+        ], accountID: "card", issuer: "Amex", now: Self.date(2026, 9, 20))
+        #expect(preview == nil)
+    }
+
+    @Test("Credit strips pair current earnings with To Go and ignore year-to-date and promotional amounts")
+    func issuerCreditStrips() throws {
+        let draft = try PortalReader.read(blocks: [
+            "$240 Sample Credit\nEarned this Year: $77.11\n$15 Earned Oct - Dec $45 To Go\nGet up to $60 back quarterly for eligible purchases. Enrollment required.",
+            "$240 Music Credit\n$20EarnedDec$0ToGoGet up to $240 per year when enrolled.",
+            "$200 Bike Credit\nCredit Earned\nEarnedthisYear:$125.00$25.50EarnedJul–Dec$74.50ToGo",
+            "$110 Museum Credit\n$10\u{00a0}Received\u{00a0}$100\u{00a0}To\u{00a0}Go\nEligible purchases each year.",
+            "$120 Theater Credit\n$3.00 Earned $117 To Go\nGet up to $120 per calendar year for monthly passes.",
+        ], accountID: "card", issuer: "Amex", now: Self.date(2026, 12, 2))
+        #expect(draft.offers.isEmpty)
+        #expect(draft.benefits.allSatisfy { $0.enrolled == nil })
+        #expect(draft.benefits.map(\.used) == [Money(15), Money(20), Money(25.50), Money(10), Money(3)])
+        #expect(draft.benefits.map(\.limit) == [Money(60), Money(20), Money(100), Money(110), Money(120)])
+        #expect(draft.benefits.map(\.periodLabel) == ["quarterly", "monthly", "semiAnnual", "calendarYear", "calendarYear"])
+    }
+
+    @Test("Amex readings stay on the selected card in the current period and refresh without duplicates")
+    func importAmexActivity() throws {
+        let now = Self.date(2026, 9, 20)
+        var state = LedgerState.empty
+        state.accounts = [Account(id: "card", name: "Example", institution: "American Express", kind: .credit,
+                                  balance: .zero, source: .fileImport, mask: "1234")]
+        var ledger = Ledger(state: state, now: now, calendar: Self.utc)
+        let site = try #require(CardIssuerPortal.find("Amex"))
+        #expect(site.allows(site.benefitsDashboard))
+        #expect(CardIssuerPortal.find("Chase")?.benefitsDashboard == nil)
+        let draft = try PortalReader.read(headers: ["••01234"], blocks: [
+            "$240 Sample Credit\nEarned this Year: $77.11 $15 Earned Jul - Sept $45 To Go",
+            "$120 Music Credit\n$4 Earned September $6 To Go",
+            "$120 Other Credit\n$8 Earned Aug $2 To Go",
+            "$240 Older Credit\n$30 Earned Apr - Jun $30 To Go",
+            "$200 Future Credit\n$80 Earned Oct - Dec $20 To Go",
+            "$200 Partial Credit\n$6 Earned Septem $4 To Go",
+        ], accountID: "card", issuer: "Amex", now: now, calendar: Self.utc)
+        #expect(draft.benefits.count == 2)
+        _ = try ledger.applyPortalSync(draft)
+        _ = try ledger.applyPortalSync(draft)
+        let summary = ledger.cardBenefitsSummary()
+        let card = try #require(summary.profiles.first)
+        #expect(card.benefits.count == 2)
+        #expect(card.benefits.contains { $0.benefit.cadence == .quarterly && $0.remaining == Money(45) })
+        #expect(card.benefits.contains { $0.benefit.cadence == .monthly && $0.remaining == Money(6) })
+        #expect(summary.totalRemainingThisCycle == Money(51))
+    }
+
+    @Test("Do not create credit from a spend threshold, points, annual aggregate, or incomplete strip")
+    func rejectIncompleteStrips() throws {
+        let draft = try PortalReader.preview(headers: [], blocks: [
+            "Travel threshold\n$250 Spent $750 To Go to earn $100 back",
+            "Bonus points\n$30 Earned Dec $15 To Go",
+            "$100 Cafe Credit\nEarned this Year: $50.15",
+            "$100 Cafe Credit\nEarned this Year: $50 of $100",
+            "$100 Cafe Credit\nEarnedthisYear:$50.15$10EarnedDec",
+            "$150 Membership Credit\n$12 Received this year",
+            "Membership Credit\n$12 Earned Dec\nGet $10 back plus applicable taxes.",
+            "Membership\n$12EarnedDecGet $10 back plus applicable taxes.",
+            "$50 Art Credit\n$20 Earned Jan–Apr $30 To Go",
+            "$50 Art Credit\n$60 Earned Dec $5 To Go",
+        ], accountID: "card", issuer: "Amex", now: Self.date(2026, 12, 2))
+        #expect(draft == nil)
+    }
+
     @Test("Read previously unknown meters, unique same-merchant offers, and explicit enrollment")
     func discoverAndRepeat() throws {
         let now = Self.date(2026, 9, 20)

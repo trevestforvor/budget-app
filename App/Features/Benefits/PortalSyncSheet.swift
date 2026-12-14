@@ -13,11 +13,12 @@ struct PortalSyncSheet: View {
     @State private var pastedText = ""
     @State private var usePaste = false
     @State private var review: PortalSyncPayload?
+    @State private var incompleteCredits = false
     @State private var message: String?
 
     private var issuer: CardIssuerPortal? {
         #if DEBUG && targetEnvironment(simulator)
-        if PortalDemo.isEnabled { return .simulated }
+        if PortalDemo.isEnabled { return PortalDemo.issuer }
         #endif
         return CardIssuerPortal.find(account.institution)
     }
@@ -29,7 +30,10 @@ struct PortalSyncSheet: View {
         NavigationStack {
             VStack(spacing: DSSpace.sm) {
                 if let issuer, !usePaste {
-                    PortalBrowser(issuer: issuer, account: account, message: $message, onReview: present)
+                    PortalBrowser(issuer: issuer, account: account, message: $message, onPaste: {
+                        usePaste = true
+                        message = nil
+                    }, onReview: present)
                 } else {
                     Form {
                         Section {
@@ -54,9 +58,9 @@ struct PortalSyncSheet: View {
                         .foregroundStyle(Color.ds.ink)
                         .padding(.horizontal, DSSpace.md)
                 }
-                if issuer != nil {
-                    Button(usePaste ? "Open issuer website" : "Paste details instead") {
-                        usePaste.toggle()
+                if issuer != nil && usePaste {
+                    Button("Open issuer website") {
+                        usePaste = false
                         message = nil
                     }
                     .buttonStyle(.ds(.quiet))
@@ -71,7 +75,8 @@ struct PortalSyncSheet: View {
                 }
             }
             .sheet(item: $review) { draft in
-                PortalReviewSheet(draft: draft, accounts: sameBank, profiles: profiles) { report in
+                PortalReviewSheet(draft: draft, accounts: sameBank, profiles: profiles,
+                                  incompleteCredits: incompleteCredits) { report in
                     pastedText = ""
                     message = report.summary
                     onSynced(report)
@@ -90,7 +95,7 @@ struct PortalSyncSheet: View {
         }
     }
 
-    private func present(_ payload: PortalSyncPayload) {
+    private func present(_ payload: PortalSyncPayload, incompleteCredits: Bool = false) {
         message = nil
         var draft = payload
         if let mask = draft.detectedCardMask {
@@ -102,6 +107,7 @@ struct PortalSyncSheet: View {
             draft.accountID = matched.id
             draft.issuer = matched.institution
         }
+        self.incompleteCredits = incompleteCredits
         review = draft
     }
 }

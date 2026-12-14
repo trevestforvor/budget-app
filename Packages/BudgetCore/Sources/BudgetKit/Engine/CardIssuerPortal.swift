@@ -39,6 +39,13 @@ public struct CardIssuerPortal: Hashable, Sendable {
 
     public var home: URL? { URL(string: "https://www.\(domain)/") }
 
+    /// Amex's public U.S. Benefits Dashboard entry point. The bank resolves the
+    /// selected card after sign-in. Never construct a URL from a card or page ID.
+    public var benefitsDashboard: URL? {
+        guard domain == "americanexpress.com" else { return nil }
+        return URL(string: "https://global.americanexpress.com/card-benefits/view-all")
+    }
+
     public func allows(_ url: URL?) -> Bool {
         guard let url, url.scheme?.lowercased() == "https", let host = url.host()?.lowercased(),
               url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return false }

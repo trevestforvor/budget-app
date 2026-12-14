@@ -70,6 +70,43 @@ final class SettingsUITests: XCTestCase {
         account.tap()
     }
 
+    func testPortalKeyboardHidesControls() throws {
+        launch(["-demoPortal"])
+        openCardImport()
+        let field = app.webViews.textFields.firstMatch
+        let sync = element("portalSync")
+        let paste = element("Paste details instead")
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(sync.exists && paste.exists)
+        field.tap()
+        try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Requires the software keyboard")
+        XCTAssertTrue(sync.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(paste.exists)
+        XCTAssertFalse(element("portalStatus").exists)
+        element("Dismiss search").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sync.waitForExistence(timeout: 3))
+        XCTAssertTrue(paste.exists && element("portalStatus").exists)
+    }
+
+    func testReviewAmexActivity() {
+        launch(["-demoPortal", "-demoActivity"])
+        openCardImport()
+        let find = element("findAmexCredits")
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Browse Benefits").waitForExistence(timeout: 8))
+        find.tap()
+        let save = element("saveBenefitImport")
+        XCTAssertTrue(save.waitForExistence(timeout: 14))
+        XCTAssertEqual(save.label, "Save 1")
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertTrue(text(containing: "Some Amex credits were skipped").exists)
+        XCTAssertTrue(text(containing: "Sample Credit").exists)
+        XCTAssertTrue(text(containing: "45.00 left").exists || text(containing: "45 left").exists)
+        save.tap()
+        XCTAssertTrue(text(containing: "Synced 1 benefit").waitForExistence(timeout: 8))
+    }
+
     func testSyncFromBankDashboard() {
         launch(["-demoPortal"])
         openCardImport()
