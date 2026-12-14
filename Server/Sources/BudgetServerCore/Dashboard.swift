@@ -376,6 +376,7 @@ enum DashboardAssets {
         "health.js": Asset(PackageResources.health_js, "text/javascript; charset=utf-8"),
         "accounts-edit.js": Asset(PackageResources.accounts_edit_js, "text/javascript; charset=utf-8"),
         "holdings.js": Asset(PackageResources.holdings_js, "text/javascript; charset=utf-8"),
+        "benefits.js": Asset(PackageResources.benefits_js, "text/javascript; charset=utf-8"),
         "icon-64.png": Asset(PackageResources.icon_64_png, "image/png"),
         "icon-180.png": Asset(PackageResources.icon_180_png, "image/png"),
     ]

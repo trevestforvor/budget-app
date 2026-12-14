@@ -86,6 +86,9 @@ extension Ledger {
         ids.formUnion(cardBills.values.map(\.accountID))
         ids.formUnion(holdings.keys)
         ids.formUnion(holdings.values.map(\.id))
+        ids.formUnion(cardBenefitProfiles.map(\.accountID))
+        ids.formUnion(benefitRedemptionMarks.values.map(\.accountID))
+        ids.formUnion(cardOffers.map(\.accountID))
         for record in mergeLog { ids.insert(record.dropped.accountID); if let kept = record.keptBefore { ids.insert(kept.accountID) } }
         return ids
     }
@@ -187,6 +190,47 @@ extension Ledger {
         openingBalances = rekey(openingBalances, account)
         cardBills = rekey(cardBills, account).mapValues { var bill = $0; bill.accountID = account(bill.accountID); return bill }
         holdings = rekey(holdings, account).mapValues { var h = $0; h.id = account(h.id); return h }
+        var remappedProfiles: [CardBenefitProfile] = []
+        var seenProfileIDs: Set<String> = []
+        for var profile in cardBenefitProfiles where account(profile.accountID) == profile.accountID {
+            if seenProfileIDs.insert(profile.accountID).inserted {
+                profile.id = profile.accountID
+                remappedProfiles.append(profile)
+            }
+        }
+        for var profile in cardBenefitProfiles where account(profile.accountID) != profile.accountID {
+            let newID = account(profile.accountID)
+            guard seenProfileIDs.insert(newID).inserted else { continue }
+            profile.id = newID
+            profile.accountID = newID
+            for bIdx in profile.benefits.indices {
+                for mIdx in profile.benefits[bIdx].creditMatches.indices {
+                    if let aid = profile.benefits[bIdx].creditMatches[mIdx].accountID {
+                        profile.benefits[bIdx].creditMatches[mIdx].accountID = account(aid)
+                    }
+                }
+                for mIdx in profile.benefits[bIdx].spendMatches.indices {
+                    if let aid = profile.benefits[bIdx].spendMatches[mIdx].accountID {
+                        profile.benefits[bIdx].spendMatches[mIdx].accountID = account(aid)
+                    }
+                }
+            }
+            remappedProfiles.append(profile)
+        }
+        cardBenefitProfiles = remappedProfiles
+
+        var remappedMarks: [String: BenefitRedemptionMark] = [:]
+        for mark in benefitRedemptionMarks.values where account(mark.accountID) == mark.accountID {
+            remappedMarks[mark.id] = mark
+        }
+        for var mark in benefitRedemptionMarks.values where account(mark.accountID) != mark.accountID {
+            mark.accountID = account(mark.accountID)
+            mark.id = BenefitRedemptionMark.makeID(accountID: mark.accountID, benefitID: mark.benefitID, periodKey: mark.periodKey)
+            if remappedMarks[mark.id] == nil { remappedMarks[mark.id] = mark }
+        }
+        benefitRedemptionMarks = remappedMarks
+
+        cardOffers = cardOffers.map { var offer = $0; offer.accountID = account(offer.accountID); return offer }
         for index in rules.indices {
             guard let id = rules[index].match.accountID, accountMap[id] != nil else { continue }
             rules[index].match.accountID = accountMap[id]

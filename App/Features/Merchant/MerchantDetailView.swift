@@ -18,6 +18,8 @@ struct MerchantDetailView: View {
     @State private var editsCap = false
     /// A new category found other rows like it: B1's "apply to similar" offer, shown before anything is filed.
     @State private var similarOffer: SimilarOffer?
+    @State private var merchantBenefits: [CardBenefitStatus] = []
+    @State private var merchantOffers: [CardOfferProgress] = []
 
     init(merchant: String) {
         _name = State(initialValue: merchant)
@@ -87,6 +89,24 @@ struct MerchantDetailView: View {
         let merchant = name
         do {
             state = .loaded(try await merchants.merchantSummary(merchant))
+            if let bAPI = app.api as? any CardBenefitsAPI,
+               let summary = try? await bAPI.cardBenefitsSummary() {
+                let needle = merchant.lowercased()
+                merchantBenefits = summary.profiles.flatMap(\.benefits).filter { st in
+                    guard st.benefit.isEnabled else { return false }
+                    if st.benefit.merchantLabel.lowercased().contains(needle) || needle.contains(st.benefit.name.lowercased()) {
+                        return true
+                    }
+                    return (st.benefit.creditMatches + st.benefit.spendMatches).contains { m in
+                        let kw = (m.merchantContains ?? m.descriptorContains ?? "").lowercased()
+                        return !kw.isEmpty && (needle.contains(kw) || kw.contains(needle))
+                    }
+                }
+                merchantOffers = summary.offers.filter { p in
+                    let m = p.offer.merchant.lowercased()
+                    return m.contains(needle) || needle.contains(m)
+                }
+            }
             return nil
         } catch BudgetAPIError.notFound {
             let message = await app.serverPredates(ServerStatus.merchantsSince) ? MerchantSupport.unavailable
@@ -145,6 +165,9 @@ struct MerchantDetailView: View {
             }
         }
         manage(m)
+        if !merchantBenefits.isEmpty || !merchantOffers.isEmpty {
+            cardPerksSection
+        }
         transactions(m)
     }
 
@@ -261,6 +284,29 @@ struct MerchantDetailView: View {
             if m.transactionCount > m.transactions.count {
                 Text("The newest \(m.transactions.count) of \(m.transactionCount). Activity has them all.")
                     .dsFont(.caption).foregroundStyle(Color.ds.inkSecondary)
+            }
+        }
+    }
+
+    private var cardPerksSection: some View {
+        VStack(alignment: .leading, spacing: DSSpace.sm) {
+            DSSectionHeader("Card benefits & offers", actionTitle: "Open Benefits") { app.route(Navigate(screen: .benefits)) }
+            DSCard(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(merchantBenefits) { st in
+                        DSListRow(st.benefit.name, detail: "\(st.cardName) · \(st.benefit.cadence.label)", systemImage: "creditcard", tone: .cyan) {
+                            DSTag(st.remaining.minorUnits > 0 ? "\(st.remaining.formatted(fractionDigits: 0)) left" : "Redeemed",
+                                  tint: st.remaining.minorUnits > 0 ? Color.ds.accent : Color.ds.inflow)
+                        }
+                    }
+                    ForEach(merchantOffers) { p in
+                        if !merchantBenefits.isEmpty || p.id != merchantOffers.first?.id { DSDivider() }
+                        DSListRow(p.offer.merchant, detail: "\(p.cardName) · \(p.offer.headline)", systemImage: "tag", tone: .iris) {
+                            DSTag(p.offer.status.label, tint: p.offer.status == .used ? Color.ds.inflow : Color.ds.iris)
+                        }
+                    }
+                }
+                .padding(.horizontal, DSSpace.md)
             }
         }
     }

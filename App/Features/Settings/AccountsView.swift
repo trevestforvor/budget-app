@@ -105,6 +105,14 @@ struct AccountsView: View {
                     ForEach(group.value) { accountRow($0) }
                 }
             }
+            if accounts.contains(where: { $0.kind == .credit }) {
+                DSListSection {
+                    NavigationLink { BenefitsView() } label: {
+                        DSListRow("Card benefits & offers", detail: "Track statement credits and annual fee ROI",
+                                  systemImage: "creditcard", tone: .cyan, showsChevron: true)
+                    }
+                }
+            }
             Section {
                 Text(AccountsFooter.text(status: status))
                     .dsFont(.caption)

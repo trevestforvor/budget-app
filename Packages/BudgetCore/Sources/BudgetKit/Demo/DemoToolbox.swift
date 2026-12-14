@@ -58,6 +58,7 @@ struct DemoToolbox: AgentToolbox {
         case "findRules": return findRules()
         case "sumByTag": return try sumByTag(string("tag"), period: string("period"))
         case "netWorth": return try await netWorth(range: string("range"))
+        case "cardBenefits": return cardBenefits(accountID: string("accountID"), onlyExpiring: bool("onlyExpiring") ?? false, merchant: string("merchant"))
         case "categorize": return try await categorize(args["transactionIDs"])
         default: throw BudgetAPIError.rejected("Unknown read tool \(tool).")
         }

@@ -251,6 +251,21 @@ extension DemoLedger {
         case let .reviewRecurring(p):
             return try reviewRecurringPreview(p)
 
+        case let .saveCardBenefitProfile(p):
+            return try saveCardBenefitProfilePreview(p)
+
+        case let .saveCardBenefit(p):
+            return try saveCardBenefitPreview(p)
+
+        case let .removeCardBenefit(p):
+            return try removeCardBenefitPreview(p)
+
+        case let .markBenefitRedeemed(p):
+            return try markBenefitRedeemedPreview(p)
+
+        case let .saveCardOffer(p):
+            return try saveCardOfferPreview(p)
+
         case let .navigate(p):
             let month = p.month.flatMap(monthStart).map { " · \($0.formatted(Self.monthStyle(calendar)))" }
             let focus = p.categoryID.flatMap(category).map { " · \($0.name)" } ?? month ?? p.search.map { " · “\($0)”" } ?? ""
@@ -445,6 +460,21 @@ extension DemoLedger {
 
         case let .reviewRecurring(p):
             return try performReviewRecurring(p)
+
+        case let .saveCardBenefitProfile(p):
+            return try performSaveCardBenefitProfile(p)
+
+        case let .saveCardBenefit(p):
+            return try performSaveCardBenefit(p)
+
+        case let .removeCardBenefit(p):
+            return try performRemoveCardBenefit(p)
+
+        case let .markBenefitRedeemed(p):
+            return try performMarkBenefitRedeemed(p)
+
+        case let .saveCardOffer(p):
+            return try performSaveCardOffer(p)
 
         case .navigate:
             throw BudgetAPIError.rejected("Navigation is handled on the device.")

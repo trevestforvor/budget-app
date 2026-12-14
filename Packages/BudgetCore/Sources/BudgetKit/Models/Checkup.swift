@@ -29,6 +29,8 @@ public struct Checkup: Hashable, Codable, Sendable {
         case plan
         /// Linked accounts and connections.
         case accounts
+        /// Credit card benefits and targeted offers.
+        case benefits
         case unknown
     }
 
@@ -86,6 +88,7 @@ extension Checkup.Link: Codable {
         case ("recurring", _): self = .recurring
         case ("plan", _): self = .plan
         case ("accounts", _): self = .accounts
+        case ("benefits", _): self = .benefits
         default: self = .unknown
         }
     }
@@ -101,6 +104,7 @@ extension Checkup.Link: Codable {
         case .recurring: ("recurring", nil)
         case .plan: ("plan", nil)
         case .accounts: ("accounts", nil)
+        case .benefits: ("benefits", nil)
         case .unknown: ("unknown", nil)
         }
         try container.encode(to, forKey: .to)

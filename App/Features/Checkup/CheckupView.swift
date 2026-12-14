@@ -172,6 +172,7 @@ struct CheckupView: View {
         case let .category(id): NavigationLink { CategoryDetailView(categoryID: id) } label: { label() }.buttonStyle(.plain)
         case .recurring: NavigationLink { RecurringView() } label: { label() }.buttonStyle(.plain)
         case .accounts: NavigationLink { AccountsView() } label: { label() }.buttonStyle(.plain)
+        case .benefits: NavigationLink { BenefitsView() } label: { label() }.buttonStyle(.plain)
         case .review: Button { showsReview = true } label: { label() }.buttonStyle(.plain)
         case let .transaction(id):
             Button { Task { opened = try? await app.api.transaction(id: id) } } label: { label() }.buttonStyle(.plain)
@@ -202,6 +203,7 @@ struct CheckupView: View {
         case .recurring: "Opens subscriptions and bills"
         case .plan: "Opens Plan"
         case .accounts: "Opens linked accounts"
+        case .benefits: "Opens card benefits and offers"
         case .unknown: ""
         }
     }

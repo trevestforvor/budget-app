@@ -22,6 +22,8 @@ struct HomeView: View {
     @State private var showsMonthlyRecap = false
     /// The month ("2026-09") whose recap was put away.
     @AppStorage("home.monthlyRecapDismissed") private var dismissedMonthlyRecap = ""
+    /// Card benefits summary for Home's expiring/missing/refreshed callout.
+    @State private var benefitsSummary: CardBenefitsSummary?
 
     var body: some View {
         @Bindable var app = app
@@ -51,6 +53,7 @@ struct HomeView: View {
             .navigationDestination(isPresented: $app.showsCheckup) { CheckupView() }
             .navigationDestination(isPresented: $showsAccounts) { AccountsView() }
             .navigationDestination(isPresented: $app.showsNetWorth) { NetWorthView() }
+            .navigationDestination(isPresented: $app.showsBenefits) { BenefitsView() }
             .sheet(isPresented: $app.showsSettings) { SettingsView() }
             // The recap's Ask link goes to Ask: the sheet closes so it shows.
             .onChange(of: app.navigationToken) { showsMonthlyRecap = false }
@@ -82,6 +85,9 @@ struct HomeView: View {
         }
         await loadMonthlyRecap()
         upcoming = (try? await api.upcoming(days: UpcomingWindow.days)) ?? upcoming
+        if let benefitsAPI = api as? any CardBenefitsAPI {
+            benefitsSummary = (try? await benefitsAPI.cardBenefitsSummary()) ?? benefitsSummary
+        }
         return error
     }
 
@@ -187,6 +193,11 @@ struct HomeView: View {
         // This week the recap leads to the checkup; otherwise it has its standing place here.
         if !recapShown {
             CheckupEntryCard { app.showsCheckup = true }
+        }
+
+        if let benefitsSummary,
+           (!benefitsSummary.missingCredits.isEmpty || !benefitsSummary.expiringSoon.isEmpty || !benefitsSummary.refreshedToday.isEmpty) {
+            ExpiringBenefitsCard(summary: benefitsSummary) { app.showsBenefits = true }
         }
 
         if !overview.insights.isEmpty {

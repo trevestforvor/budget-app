@@ -11,9 +11,10 @@ import categories from "./categories.js";
 import settings from "./settings.js";
 import transactions from "./transactions.js";
 import assistant from "./assistant.js";
+import benefits from "./benefits.js";
 import { needsLook } from "./rules.js";
 
-const VIEWS = { overview, accounts, imports, review, transactions, categories, assistant, settings };
+const VIEWS = { overview, accounts, imports, review, transactions, categories, benefits, assistant, settings };
 let current = null, currentName = null, booted = false, firstRoute = true;
 
 function parseHash(hash = location.hash) {

@@ -133,9 +133,12 @@ public struct DeviceRegistration: Codable, Hashable, Sendable {
     /// Whether this phone wants pushes about bank connections (server 0.6.0). Nil leaves what the server has; a phone
     /// that registered for notifications gets them unless it says false.
     public var connectionAlerts: Bool? = nil
+    /// Card benefit expiry (10d/5d/24h), 14d missing credit, and all-cadence reset preferences (server 0.7.0).
+    public var benefitAlerts: BenefitAlertPreferences? = nil
 
     public init(token: String, environment: Environment, timeZone: String, enabled: Bool, hour: Int = 9, minute: Int = 30,
-                paceAlerts: PaceAlertPreferences? = nil, connectionAlerts: Bool? = nil) {
+                paceAlerts: PaceAlertPreferences? = nil, connectionAlerts: Bool? = nil,
+                benefitAlerts: BenefitAlertPreferences? = nil) {
         self.token = token
         self.environment = environment
         self.timeZone = timeZone
@@ -144,6 +147,7 @@ public struct DeviceRegistration: Codable, Hashable, Sendable {
         self.minute = minute
         self.paceAlerts = paceAlerts
         self.connectionAlerts = connectionAlerts
+        self.benefitAlerts = benefitAlerts
     }
 }
 
@@ -163,9 +167,12 @@ public struct DeviceStatus: Codable, Hashable, Sendable {
     public var paceAlerts: PaceAlertPreferences?
     /// Whether the server sends this phone connection pushes; nil from servers before 0.6.0.
     public var connectionAlerts: Bool? = nil
+    /// Stored card benefit alert preferences; nil from servers before 0.7.0.
+    public var benefitAlerts: BenefitAlertPreferences? = nil
 
     public init(enabled: Bool, timeZone: String, hour: Int, minute: Int, lastSentDay: String?, lastError: String?, pushConfigured: Bool,
-                paceAlerts: PaceAlertPreferences? = nil, connectionAlerts: Bool? = nil) {
+                paceAlerts: PaceAlertPreferences? = nil, connectionAlerts: Bool? = nil,
+                benefitAlerts: BenefitAlertPreferences? = nil) {
         self.enabled = enabled
         self.timeZone = timeZone
         self.hour = hour
@@ -175,6 +182,7 @@ public struct DeviceStatus: Codable, Hashable, Sendable {
         self.pushConfigured = pushConfigured
         self.paceAlerts = paceAlerts
         self.connectionAlerts = connectionAlerts
+        self.benefitAlerts = benefitAlerts
     }
 }
 

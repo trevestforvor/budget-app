@@ -59,6 +59,12 @@ public struct LedgerState: Hashable, Codable, Sendable {
     public var mergeLog: [RowMergeRecord]
     /// Pending rows a window source stopped sending, by row id → when first missed.
     public var pendingMisses: [String: Date]
+    /// Card benefit profiles configured for credit card accounts.
+    public var cardBenefitProfiles: [CardBenefitProfile]
+    /// Manual redemption marks keyed by `BenefitRedemptionMark.id`.
+    public var benefitRedemptionMarks: [String: BenefitRedemptionMark]
+    /// Targeted merchant card offers (Amex Offers, Chase Offers, manual offers).
+    public var cardOffers: [CardOffer]
 
     public init(categories: [BudgetCategory], monthlyTargets: [String: Money] = [:], rules: [BudgetRule] = [],
                 decisionPolicy: DecisionPolicy = .default, merchantTargets: [String: Money] = [:], monthlySavings: Money? = nil,
@@ -73,7 +79,10 @@ public struct LedgerState: Hashable, Codable, Sendable {
                 holdings: [String: AccountHoldings] = [:],
                 possibleDuplicates: [String: [String]] = [:],
                 mergeLog: [RowMergeRecord] = [],
-                pendingMisses: [String: Date] = [:]) {
+                pendingMisses: [String: Date] = [:],
+                cardBenefitProfiles: [CardBenefitProfile] = [],
+                benefitRedemptionMarks: [String: BenefitRedemptionMark] = [:],
+                cardOffers: [CardOffer] = []) {
         self.categories = categories; self.monthlyTargets = monthlyTargets; self.rules = rules; self.decisionPolicy = decisionPolicy
         self.merchantTargets = merchantTargets; self.monthlySavings = monthlySavings; self.accounts = accounts
         self.openingBalances = openingBalances; self.transactions = transactions; self.suggestions = suggestions; self.reviewReasons = reviewReasons
@@ -88,6 +97,9 @@ public struct LedgerState: Hashable, Codable, Sendable {
         self.possibleDuplicates = possibleDuplicates
         self.mergeLog = mergeLog
         self.pendingMisses = pendingMisses
+        self.cardBenefitProfiles = cardBenefitProfiles
+        self.benefitRedemptionMarks = benefitRedemptionMarks
+        self.cardOffers = cardOffers
     }
 
     /// `CaseIterable` so a test can insist every field is classified as holding ids or not.
@@ -103,6 +115,9 @@ public struct LedgerState: Hashable, Codable, Sendable {
         case possibleDuplicates
         case mergeLog
         case pendingMisses
+        case cardBenefitProfiles
+        case benefitRedemptionMarks
+        case cardOffers
     }
 
     /// Fields added after a ledger was first saved decode as empty; rules saved before they had ids get them.
@@ -131,7 +146,10 @@ public struct LedgerState: Hashable, Codable, Sendable {
                   holdings: try c.decodeIfPresent([String: AccountHoldings].self, forKey: .holdings) ?? [:],
                   possibleDuplicates: try c.decodeIfPresent([String: [String]].self, forKey: .possibleDuplicates) ?? [:],
                   mergeLog: try c.decodeIfPresent([RowMergeRecord].self, forKey: .mergeLog) ?? [],
-                  pendingMisses: try c.decodeIfPresent([String: Date].self, forKey: .pendingMisses) ?? [:])
+                  pendingMisses: try c.decodeIfPresent([String: Date].self, forKey: .pendingMisses) ?? [:],
+                  cardBenefitProfiles: try c.decodeIfPresent([CardBenefitProfile].self, forKey: .cardBenefitProfiles) ?? [],
+                  benefitRedemptionMarks: try c.decodeIfPresent([String: BenefitRedemptionMark].self, forKey: .benefitRedemptionMarks) ?? [:],
+                  cardOffers: try c.decodeIfPresent([CardOffer].self, forKey: .cardOffers) ?? [])
     }
 
     /// A fresh ledger for a new install: the standard categories, no targets, no data. It lists no upgrades: the server
@@ -200,6 +218,12 @@ public struct Ledger: Sendable {
     var mergeLog: [RowMergeRecord] = []
     /// Pending rows a window source stopped sending (`LedgerState.pendingMisses`).
     var pendingMisses: [String: Date] = [:]
+    /// Card benefit profiles configured for credit card accounts (`LedgerState.cardBenefitProfiles`).
+    var cardBenefitProfiles: [CardBenefitProfile] = []
+    /// Manual redemption marks (`LedgerState.benefitRedemptionMarks`).
+    var benefitRedemptionMarks: [String: BenefitRedemptionMark] = [:]
+    /// Targeted merchant card offers (`LedgerState.cardOffers`).
+    var cardOffers: [CardOffer] = []
 
     public init(state: LedgerState, now: Date, calendar: Calendar = .current) {
         self.now = now
@@ -228,6 +252,9 @@ public struct Ledger: Sendable {
         possibleDuplicates = state.possibleDuplicates
         mergeLog = state.mergeLog
         pendingMisses = state.pendingMisses
+        cardBenefitProfiles = state.cardBenefitProfiles
+        benefitRedemptionMarks = state.benefitRedemptionMarks
+        cardOffers = state.cardOffers
         pairLegacyTransfers()
         upgradeLegacyProvenance()
         applyOneTimeUpgrades()
@@ -250,7 +277,9 @@ public struct Ledger: Sendable {
                     recurringChoices: recurringChoices, assistantMemories: assistantMemories,
                     manualAssets: manualAssets, planScenarios: planScenarios,
                     recurringReviews: recurringReviews, cardBills: cardBills, holdings: holdings,
-                    possibleDuplicates: possibleDuplicates, mergeLog: mergeLog, pendingMisses: pendingMisses)
+                    possibleDuplicates: possibleDuplicates, mergeLog: mergeLog, pendingMisses: pendingMisses,
+                    cardBenefitProfiles: cardBenefitProfiles, benefitRedemptionMarks: benefitRedemptionMarks,
+                    cardOffers: cardOffers)
     }
 
     /// Makes an account's replayed balance end at its reported balance (providers report the
@@ -446,6 +475,7 @@ public struct Ledger: Sendable {
         addRecurringExamples(today: today)
         addDemoCardBill(owedByMonth: cardChargesByMonth)
         addDemoHoldings()
+        addDemoCardBenefits()
         // The demo's rows include answers the model filed, so its settings say the model is on (Qwen Decide at 80%).
         decisionPolicy = DecisionPolicy(provider: .localDecide, autoAcceptPercent: 80, kinds: [.category])
     }

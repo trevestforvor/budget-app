@@ -106,6 +106,7 @@ struct BudgetApp: App {
             let parts = open.split(separator: "/").map(String.init)
             switch parts.first {
             case "recurring": model.route(Navigate(screen: .recurring))
+            case "benefits": model.route(Navigate(screen: .benefits))
             case "spending": model.route(Navigate(screen: .spending, month: parts.dropFirst().first))
             case "category" where parts.count > 1:
                 model.route(Navigate(screen: .spending, categoryID: parts[1], month: parts.dropFirst(2).first))
@@ -129,6 +130,9 @@ struct BudgetApp: App {
         if args.contains("-checkup") {
             model.selectedTab = .home
             model.showsCheckup = true
+        }
+        if args.contains("-benefits") {
+            model.route(Navigate(screen: .benefits))
         }
         if args.contains("-review") {
             model.selectedTab = .activity

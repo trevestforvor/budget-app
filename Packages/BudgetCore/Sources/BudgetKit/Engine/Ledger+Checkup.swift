@@ -5,7 +5,7 @@ extension Ledger {
     /// recurring charges, unusual transactions, saving, the cash outlook and data health.
     func checkup(institutions: [InstitutionLink] = []) -> Checkup {
         let sections = [monthSection(), categorySection(), merchantSection(), recurringSection(), unusualSection(),
-                        savingSection(), outlookSection(), dataSection(institutions: institutions)]
+                        savingSection(), benefitsSection(), outlookSection(), dataSection(institutions: institutions)]
             .filter { !$0.findings.isEmpty }
         var checkup = Checkup(asOf: now, headline: "", sections: sections)
         let (act, watch, _) = checkup.counts
@@ -327,5 +327,56 @@ extension Ledger {
                                   metrics: [], suggestion: nil, link: .accounts))
         }
         return .init(id: "data", title: "Data", symbol: "checklist", findings: findings)
+    }
+
+    private func benefitsSection() -> Checkup.Section {
+        let summary = cardBenefitsSummary()
+        var findings: [Checkup.Finding] = []
+        guard !summary.profiles.isEmpty else { return .init(id: "benefits", title: "Card benefits", symbol: "creditcard", findings: []) }
+
+        if !summary.missingCredits.isEmpty {
+            let missingTotal = summary.missingCredits.map(\.qualifyingSpend).sum()
+            let first = summary.missingCredits[0]
+            findings.append(.init(
+                id: "benefits-missing",
+                status: .act,
+                title: "\(summary.missingCredits.count) statement credit\(summary.missingCredits.count == 1 ? "" : "s") missing after 14+ days.",
+                detail: "\(first.benefit.name) on \(first.cardName) has qualifying spend of \(first.qualifyingSpend.formatted(fractionDigits: 0)) with no posted credit yet.",
+                metrics: [.init("Qualifying spend", money: missingTotal, link: .benefits)],
+                suggestion: "Check my card benefits and credits",
+                link: .benefits
+            ))
+        }
+
+        if !summary.expiringSoon.isEmpty {
+            let expTotal = summary.expiringSoon.map(\.remaining).sum()
+            let soonest = summary.expiringSoon[0]
+            let status: Checkup.Status = soonest.daysLeft <= 1 ? .act : .watch
+            findings.append(.init(
+                id: "benefits-expiring",
+                status: status,
+                title: "\(expTotal.formatted(fractionDigits: 0)) in card perks expiring within 10 days.",
+                detail: "\(soonest.benefit.name) on \(soonest.cardName) has \(soonest.remaining.formatted(fractionDigits: 0)) left with \(soonest.daysLeft) day\(soonest.daysLeft == 1 ? "" : "s") left.",
+                metrics: [.init("Expiring soon", money: expTotal, link: .benefits)],
+                suggestion: "Which card benefits are expiring soon?",
+                link: .benefits
+            ))
+        }
+
+        if findings.isEmpty {
+            findings.append(.init(
+                id: "benefits-roi",
+                status: summary.totalRedeemedThisYear >= summary.totalAnnualFees ? .good : .watch,
+                title: "\(summary.totalRedeemedThisYear.formatted(fractionDigits: 0)) in card perks redeemed against \(summary.totalAnnualFees.formatted(fractionDigits: 0)) in annual fees.",
+                detail: "\(summary.totalRemainingThisCycle.formatted(fractionDigits: 0)) still active across your current benefit cycles.",
+                metrics: [
+                    .init("Redeemed YTD", money: summary.totalRedeemedThisYear, link: .benefits),
+                    .init("Annual fees", money: summary.totalAnnualFees, link: .benefits),
+                ],
+                suggestion: nil,
+                link: .benefits
+            ))
+        }
+        return .init(id: "benefits", title: "Card benefits", symbol: "creditcard", findings: findings)
     }
 }

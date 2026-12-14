@@ -48,6 +48,7 @@ Most budgeting apps keep your whole financial history on their servers, charge e
 - **Opportunity cost:** type a price and see how many hours of work it costs you, before and after tax, and what it would have grown to in ten years.
 - **A checkup** whenever you want one: what to act on, what to watch, what's fine.
 - **A morning summary** notification with your pace for the month.
+- **Card benefits** tracks recurring credits and targeted offers on any linked credit card. [Import from your issuer](docs/CARD-BENEFITS.md), copy perks from a card you already track, or set them up manually.
 - **Card rewards and statement credits** count as money in, never as spending.
 - **Import statements** as CSV, OFX or QFX, with undo, for banks you'd rather not link.
 

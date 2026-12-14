@@ -60,6 +60,28 @@ final class SettingsUITests: XCTestCase {
         link.tap()
     }
 
+    func testReviewCardImport() {
+        launch()
+        open("settingsCardBenefits")
+        let menu = element("benefitsImport")
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.tap()
+        let account = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Gold'")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        account.tap()
+        let field = element("benefitImportText")
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("City Bike Credit\n$5 of $20 used this month")
+        element("Review items").tap()
+        XCTAssertTrue(element("saveBenefitImport").waitForExistence(timeout: 5))
+        snapshot("benefits-review")
+        element("saveBenefitImport").tap()
+        XCTAssertTrue(element("Done").waitForExistence(timeout: 8))
+        element("Done").tap()
+        XCTAssertTrue(reveal(text(containing: "City Bike Credit")).exists)
+    }
+
     // MARK: Root
 
     /// The root is about money first: a sign-in notice, the budget pages, accounts, memory, privacy, then Advanced.

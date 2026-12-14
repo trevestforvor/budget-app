@@ -305,3 +305,65 @@ struct BalancesCard: View {
         }
     }
 }
+
+/// Compact Home callout for expiring card perks, missing statement credits (14d+), or today's cadence resets.
+struct ExpiringBenefitsCard: View {
+    let summary: CardBenefitsSummary
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            DSCard {
+                VStack(alignment: .leading, spacing: DSSpace.xs) {
+                    HStack {
+                        DSEyebrow("Card benefits", dot: accentColor)
+                        Spacer()
+                        DSTag(badgeText, systemImage: badgeIcon, tint: accentColor)
+                    }
+                    Text(headlineText)
+                        .dsFont(.headline)
+                        .foregroundStyle(Color.ds.ink)
+                        .multilineTextAlignment(.leading)
+                    Text("\(summary.totalRedeemedThisYear.formatted(fractionDigits: 0)) redeemed YTD vs \(summary.totalAnnualFees.formatted(fractionDigits: 0)) fees · Tap to manage")
+                        .dsFont(.caption)
+                        .foregroundStyle(Color.ds.inkSecondary)
+                }
+            }
+        }
+        .buttonStyle(.dsPress())
+        .accessibilityIdentifier("homeCardBenefits")
+    }
+
+    private var accentColor: Color {
+        if !summary.missingCredits.isEmpty { return Color.ds.caution }
+        if !summary.expiringSoon.isEmpty { return Color.ds.amber }
+        return Color.ds.accent
+    }
+
+    private var badgeText: String {
+        if !summary.missingCredits.isEmpty { return "\(summary.missingCredits.count) missing 14d+" }
+        if !summary.expiringSoon.isEmpty {
+            let days = summary.expiringSoon[0].daysLeft
+            return days <= 1 ? "Last 24h" : "\(days)d left"
+        }
+        return "\(summary.refreshedToday.count) refreshed"
+    }
+
+    private var badgeIcon: String {
+        if !summary.missingCredits.isEmpty { return "exclamationmark.triangle" }
+        if !summary.expiringSoon.isEmpty { return "clock" }
+        return "arrow.clockwise"
+    }
+
+    private var headlineText: String {
+        if let missing = summary.missingCredits.first {
+            return "\(missing.benefit.name) on \(missing.cardName) hasn't credited after 14+ days."
+        }
+        if let exp = summary.expiringSoon.first {
+            let total = summary.expiringSoon.map(\.remaining).sum()
+            return "\(total.formatted(fractionDigits: 0)) in card perks expiring soon (\(exp.benefit.name))."
+        }
+        let total = summary.refreshedToday.map(\.remaining).sum()
+        return "\(total.formatted(fractionDigits: 0)) in card benefits refreshed today."
+    }
+}

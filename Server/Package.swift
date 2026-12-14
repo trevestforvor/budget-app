@@ -16,7 +16,7 @@ let dashboardAssets = [
     "networth.js",
     "flow.js",
     // One hook module per lane of the 0.6.0 connections work, so their edits don't meet in shared files.
-    "linkerrors.js", "health.js", "accounts-edit.js", "holdings.js",
+    "linkerrors.js", "health.js", "accounts-edit.js", "holdings.js", "benefits.js",
     "icon-64.png", "icon-180.png",
 ]
 

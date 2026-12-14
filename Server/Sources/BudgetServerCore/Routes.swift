@@ -14,6 +14,8 @@ public struct BudgetService: Sendable {
     public let morning: MorningSummary
     /// Pace alerts: a target past 80% or on pace to go over, once a month, in each phone's daytime.
     public let pace: PaceAlertSender
+    /// Card benefit expiry (10d/5d/24h), missing credit (14d), and all-cadence reset notifications (0.7.0).
+    public let benefits: BenefitAlertSender
     public let config: ServerConfig
     public let sealer: TokenSealer?
     /// Plaid as configured right now (dashboard settings over environment).
@@ -383,7 +385,13 @@ public func buildRouter(_ service: BudgetService, surface: Surface = .api) -> Ro
     router.post("/v1/actions") { request, _ in
         let action = try await HTTP.body(AppAction.self, request)
         let basis = request.headers[HTTPField.Name("Budget-Basis")!].flatMap { $0.isEmpty ? nil : $0 }
-        return try HTTP.json(try await api.perform(action, basis: basis))
+        let result = try await api.perform(action, basis: basis)
+        switch action {
+        case .saveCardBenefitProfile, .saveCardBenefit, .removeCardBenefit, .markBenefitRedeemed, .saveCardOffer:
+            Task { await service.benefits.checkNow() }
+        default: break
+        }
+        return try HTTP.json(result)
     }
     /// What the action would do; nothing changes. A write only in method: it takes a body, so it's POST.
     router.post("/v1/actions/preview") { request, _ in
@@ -412,6 +420,7 @@ public func buildRouter(_ service: BudgetService, surface: Surface = .api) -> Ro
     addMorningSummaryRoutes(router, service)
     addAssistantRoutes(router, service)
     addPaceAlertRoutes(router, service)
+    addBenefitRoutes(router, service)
     addNetWorthRoutes(router, service)
     addPlanRoutes(router, service)
     addRecapRoutes(router, service)

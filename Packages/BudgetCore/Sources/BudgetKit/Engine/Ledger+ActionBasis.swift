@@ -113,6 +113,18 @@ extension Ledger {
             guard let id = p.scenarioID else { return nil }
             return ([], ["scenario=" + Self.json(planScenarios.first { $0.id == id })])
         case let .deletePlanScenario(p): return ([], ["scenario=" + Self.json(try planScenario(p.scenarioID))])
+        case let .saveCardBenefitProfile(p):
+            return ([], ["profile=" + Self.json(cardBenefitProfiles.first { $0.accountID == p.accountID })])
+        case let .saveCardBenefit(p):
+            return ([], ["benefit=" + Self.json(cardBenefitProfiles.first { $0.accountID == p.accountID }?.benefits.first { $0.id == p.benefit.id })])
+        case let .removeCardBenefit(p):
+            return ([], ["benefit=" + Self.json(cardBenefitProfiles.first { $0.accountID == p.accountID }?.benefits.first { $0.id == p.benefitID })])
+        case let .markBenefitRedeemed(p):
+            let key = BenefitRedemptionMark.makeID(accountID: p.accountID, benefitID: p.benefitID, periodKey: p.periodKey)
+            return ([], ["mark=" + Self.json(benefitRedemptionMarks[key])])
+        case let .saveCardOffer(p):
+            let id = p.removesOfferID ?? p.offer.id
+            return ([], ["offer=" + Self.json(cardOffers.first { $0.id == id })])
         }
     }
 

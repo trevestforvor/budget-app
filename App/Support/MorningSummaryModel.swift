@@ -18,6 +18,8 @@ final class MorningSummaryModel {
     static let defaultTime = 9 * 60 + 30
     static let paceKey = "paceAlerts.choice"
     static let paceActiveKey = "paceAlerts.active"
+    static let benefitAlertsKey = "benefitAlerts.choice"
+    static let benefitAlertsActiveKey = "benefitAlerts.active"
 
     /// Set at launch; the summary needs its server, and a tap opens its Activity.
     weak var app: AppModel?
@@ -40,8 +42,16 @@ final class MorningSummaryModel {
     private(set) var paceActive = UserDefaults.standard.bool(forKey: MorningSummaryModel.paceActiveKey)
     /// The server took a choice but kept none: it's older than 0.5.0.
     private(set) var paceUnsupported = false
+    /// Which card benefit alerts this phone wants (0.7.0+).
+    private(set) var benefitAlerts = MorningSummaryModel.savedBenefitAlerts()
+    /// Whether the server holds active card benefit alert settings for this phone.
+    private(set) var benefitAlertsActive = UserDefaults.standard.bool(forKey: MorningSummaryModel.benefitAlertsActiveKey)
+    /// The server didn't keep benefit alerts (older than 0.7.0).
+    private(set) var benefitAlertsUnsupported = false
     /// A tapped pace alert's payload, until there's an app to open it in.
     private var pendingPace: [String: String]?
+    /// A tapped benefit alert's payload, until there's an app to open it in.
+    private var pendingBenefit: [String: String]?
     /// A tapped connection push's payload, until there's an app to open it in.
     private var pendingConnection: [String: String]?
     /// Settings should open on Linked accounts (a tapped connection push); Settings clears it once it has.
@@ -78,7 +88,7 @@ final class MorningSummaryModel {
 
     /// Tells the server where the phone is now. Quiet: a failure waits for the next time.
     func report() async {
-        guard enabled || paceActive, available else { return }
+        guard enabled || paceActive || benefitAlertsActive, available else { return }
         await refreshPermission()
         if let status = try? await register(enabled: enabled) { self.status = status }
     }
@@ -116,20 +126,26 @@ final class MorningSummaryModel {
 
     func refreshPermission() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        blockedInSettings = (enabled || paceActive) && settings.authorizationStatus == .denied
+        blockedInSettings = (enabled || paceActive || benefitAlertsActive) && settings.authorizationStatus == .denied
     }
 
-    /// Registers the phone: the summary on or off, where it is, and `choice` of pace alerts (the saved one by default).
-    private func register(enabled: Bool, pace choice: PaceAlertPreferences? = nil) async throws -> DeviceStatus {
+    /// Registers the phone: the summary on or off, where it is, and alert preferences (the saved ones by default).
+    private func register(enabled: Bool, pace choice: PaceAlertPreferences? = nil,
+                          benefits benefitChoice: BenefitAlertPreferences? = nil) async throws -> DeviceStatus {
         guard let api else { throw BudgetAPIError.rejected("The morning summary needs your own server.") }
         let choice = choice ?? pace
+        let benefitChoice = benefitChoice ?? benefitAlerts
         let registration = DeviceRegistration(token: try await deviceToken(), environment: Self.environment,
                                               timeZone: TimeZone.current.identifier, enabled: enabled,
-                                              hour: minuteOfDay / 60, minute: minuteOfDay % 60, paceAlerts: choice)
+                                              hour: minuteOfDay / 60, minute: minuteOfDay % 60,
+                                              paceAlerts: choice, benefitAlerts: benefitChoice)
         let status = try await api.registerDevice(registration)
         paceActive = status.paceAlerts?.any ?? false
         paceUnsupported = status.paceAlerts == nil && choice.any
         UserDefaults.standard.set(paceActive, forKey: Self.paceActiveKey)
+        benefitAlertsActive = status.benefitAlerts?.enabled ?? false
+        benefitAlertsUnsupported = status.benefitAlerts == nil && benefitChoice.enabled
+        UserDefaults.standard.set(benefitAlertsActive, forKey: Self.benefitAlertsActiveKey)
         return status
     }
 
@@ -218,6 +234,7 @@ final class MorningSummaryModel {
         if let pendingDay { open(day: pendingDay) }
         if let pendingPace { openPace(pendingPace) }
         if let pendingConnection { openConnection(pendingConnection) }
+        if let pendingBenefit { openBenefit(pendingBenefit) }
     }
 
     // MARK: Pace alerts
@@ -279,6 +296,42 @@ final class MorningSummaryModel {
         }
     }
 
+    /// Updates card benefit notification preferences (10d/5d/24h expiry, 14d missing credit, all-cadence resets).
+    func setBenefitAlerts(_ next: BenefitAlertPreferences) async {
+        problem = nil
+        working = true
+        defer { working = false }
+        if next.enabled { guard await requestPermission() else { return } }
+        do {
+            status = try await register(enabled: enabled, benefits: next)
+            benefitAlerts = next
+            if let data = try? JSONEncoder().encode(next) {
+                UserDefaults.standard.set(data, forKey: Self.benefitAlertsKey)
+            }
+            if benefitAlertsActive { scheduleRefresh() }
+        } catch {
+            problem = Self.describe(error)
+        }
+    }
+
+    static func savedBenefitAlerts() -> BenefitAlertPreferences {
+        UserDefaults.standard.data(forKey: benefitAlertsKey)
+            .flatMap { try? JSONDecoder().decode(BenefitAlertPreferences.self, from: $0) }
+            ?? BenefitAlertPreferences(enabled: false)
+    }
+
+    /// A tapped card benefit alert opens the Benefits screen directly.
+    func openBenefit(_ payload: [String: String]) {
+        guard let app else {
+            pendingBenefit = payload
+            return
+        }
+        pendingBenefit = nil
+        app.showsSettings = false
+        app.showsOpportunity = false
+        app.route(Navigate(screen: .benefits))
+    }
+
     // MARK: Connection pushes
 
     /// A tapped connection push ("Chase needs you to sign in again", "Amex access ends Nov 3") opens Settings → Linked
@@ -311,7 +364,7 @@ final class MorningSummaryModel {
 
     /// Asks iOS for a background run in a few hours, to report the time zone if the phone has moved.
     func scheduleRefresh() {
-        guard enabled || paceActive else { return }
+        guard enabled || paceActive || benefitAlertsActive else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
         request.earliestBeginDate = Date().addingTimeInterval(4 * 3600)
         try? BGTaskScheduler.shared.submit(request)

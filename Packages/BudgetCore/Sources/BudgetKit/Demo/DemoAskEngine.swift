@@ -39,6 +39,7 @@ struct DemoAskEngine {
         if let r = scenarioIntent(q, conversationID) { return r }
         if let r = flowIntent(q, conversationID) { return r }
         if let r = planningIntent(q, conversationID) { return r }
+        if let r = cardBenefitsIntent(q, conversationID) { return r }
         if let r = merchantProfileIntent(q, conversationID) { return r }
         if let r = merchantIntent(q, conversationID) { return r }
         if let r = suggestTargetsIntent(q, conversationID) { return r }

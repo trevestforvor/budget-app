@@ -155,6 +155,12 @@ public enum ToolCatalog {
                  schema: .object(nil, [:])),
         ToolSpec(name: "netWorth", description: "Net worth today — what the user owns (cash, investments, assets they keep by hand such as a home or car) less what they owe (cards, loans) — with its change over a range and the breakdown by account and item. Investments hold their latest recorded balance, so part of a longer range can be estimated; the result says when. Use it for questions about net worth, what they own or owe, or how their overall position changed.", kind: .read,
                  schema: .object(nil, ["range": .string("How far back to compare: 1M, 3M (the default), YTD, 1Y or ALL.", enum: NetWorthRange.allCases.map(\.rawValue))])),
+        ToolSpec(name: "cardBenefits", description: "Credit card benefits, statement credits, annual fee ROI, expiring perks (within 10 days), missing credits (14+ days after spend), today's refreshed credits across all cadences, and targeted card offers. Filter optionally by accountID, onlyExpiring, or merchant.", kind: .read,
+                 schema: .object(nil, [
+                     "accountID": .string("Optional credit card account id.", minLength: 1, maxLength: 80),
+                     "onlyExpiring": .boolean("When true, emphasize benefits expiring within 10 days."),
+                     "merchant": .string("Optional merchant name (e.g. Grubhub, Resy, Uber, Whole Foods) to check matching perks or card offers.", minLength: 1, maxLength: 80),
+                 ])),
 
         // Write — each call becomes a proposal card the person applies or dismisses.
         ToolSpec(name: "setCategoryTarget", description: "Propose setting a category's monthly target to an exact amount the user stated.", kind: .write,
@@ -241,6 +247,14 @@ public enum ToolCatalog {
                      "holdPending": .boolean("true keeps pending charges out of review until they post."),
                      "reviewAbove": .string("Send anything bigger than this to review unless a rule covers it, digits only; \"0\" turns it off.", pattern: DecimalAmount.unsignedPattern),
                  ], minProperties: 1)),
+        ToolSpec(name: "markBenefitRedeemed", description: "Propose marking or unmarking a credit card benefit cycle as manually redeemed (for wallet credits like Uber Cash or certificates).", kind: .write,
+                 schema: .object(nil, [
+                     "accountID": .string("The card account id from cardBenefits.", minLength: 1, maxLength: 80),
+                     "benefitID": .string("The benefit id from cardBenefits.", minLength: 1, maxLength: 80),
+                     "periodKey": .string("The period key from cardBenefits (e.g. 2026-09 or 2026-Q3).", minLength: 1, maxLength: 40),
+                     "isRedeemed": .boolean("true to mark used, false to mark unused for this period."),
+                     "note": .string("Optional short note.", maxLength: 140),
+                 ], required: ["accountID", "benefitID", "periodKey", "isRedeemed"])),
 
         // Client — handled by the app.
         ToolSpec(name: "navigate", description: "Offer to open a screen in the app, optionally focused on a category, budget month, period, search, or planning horizon. recurring lists subscriptions and bills.", kind: .client,

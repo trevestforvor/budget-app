@@ -12,6 +12,9 @@ struct CategoryRoute: Hashable {
 /// Spending → Recurring.
 struct RecurringRoute: Hashable {}
 
+/// Spending → Card benefits & offers.
+struct BenefitsRoute: Hashable {}
+
 /// Spending is the budget month: how the everyday budget is figured, how much of it is left, and every budget
 /// type's categories against their targets — for this month or any month before it. Longer periods (90 days,
 /// year to date) sit beside the months as totals.
@@ -93,6 +96,7 @@ struct SpendingView: View {
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: CategoryRoute.self) { CategoryDetailView(categoryID: $0.categoryID, month: $0.month) }
             .navigationDestination(for: RecurringRoute.self) { _ in RecurringView() }
+            .navigationDestination(for: BenefitsRoute.self) { _ in BenefitsView() }
         }
         .onChange(of: app.spendingRoute, initial: true) { follow(app.spendingRoute) }
         .task(id: "\(period.title)|\(monthKey)|\(app.revision)") { await load() }
@@ -227,6 +231,7 @@ struct SpendingView: View {
         if budget.isCurrent {
             if let recurring { comingUpCard(recurring) }
             if !caps.isEmpty { capsSection(caps) }
+            cardBenefitsLinkCard
         }
         Text("Targets are monthly and flexible: going over is flagged, never blocked.")
             .dsFont(.caption).foregroundStyle(Color.ds.inkTertiary)
@@ -520,6 +525,18 @@ struct SpendingView: View {
                 .padding(.horizontal, DSSpace.md)
             }
         }
+    }
+
+    private var cardBenefitsLinkCard: some View {
+        Button { path.append(BenefitsRoute()) } label: {
+            DSCard(padding: 0) {
+                DSListRow("Card benefits & offers", detail: "Track statement credits, annual fees & expiring perks",
+                          systemImage: "creditcard", tone: .cyan, showsChevron: true)
+                    .padding(.horizontal, DSSpace.md)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("spendingCardBenefits")
     }
 
     private func capsSection(_ caps: [MerchantCap]) -> some View {

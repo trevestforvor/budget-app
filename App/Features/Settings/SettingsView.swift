@@ -64,11 +64,13 @@ struct SettingsView: View {
         case .targets: TargetsView()
         case .pay: EarningsSettingsView()
         case .accounts: AccountsView()
+        case .benefits: BenefitsView()
         case .memory: MemoryView()
         case .assistantMemory: AssistantMemoryView()
         case .privacy: PrivacyView()
         case .advanced: AdvancedSettingsView(draft: draft) { dismiss() }
         case .paceAlerts: PaceAlertsView()
+        case .benefitAlerts: BenefitAlertsView()
         }
     }
 
@@ -140,6 +142,10 @@ struct SettingsView: View {
                 DSListRow("Your pay", detail: "For checking a price", systemImage: "banknote", tone: .teal)
             }
             .accessibilityIdentifier("settingsPay")
+            NavigationLink(value: SettingsRoute.benefits) {
+                DSListRow("Card benefits", detail: "Credits, expiring perks & offers", systemImage: "creditcard", tone: .cyan)
+            }
+            .accessibilityIdentifier("settingsCardBenefits")
         }
     }
 
@@ -185,6 +191,10 @@ struct SettingsView: View {
                     DSListRow("Pace alerts", detail: paceDetail, systemImage: "gauge.with.dots.needle.67percent", tone: .orchid)
                 }
                 .accessibilityIdentifier("settingsPaceAlerts")
+                NavigationLink(value: SettingsRoute.benefitAlerts) {
+                    DSListRow("Card benefit alerts", detail: benefitAlertDetail, systemImage: "creditcard", tone: .cyan)
+                }
+                .accessibilityIdentifier("settingsBenefitAlerts")
             }
             .task { await morning.refreshPermission() }
         }
@@ -225,6 +235,11 @@ struct SettingsView: View {
         let on = [(PaceAlert.Kind.everyday, "everyday"), (.category, "targets"), (.merchant, "caps")].filter { morning.wantsPace($0.0) }.map(\.1)
         guard !on.isEmpty else { return "Off" }
         return "On for " + ListFormatter.localizedString(byJoining: on)
+    }
+
+    private var benefitAlertDetail: String {
+        guard morning.available else { return "10d/5d/24h expiry, 14d missing & resets" }
+        return morning.benefitAlertsActive ? "Active for perks & resets" : "Off"
     }
 
     /// The summary's time as a date today, for the picker; setting it tells the server.

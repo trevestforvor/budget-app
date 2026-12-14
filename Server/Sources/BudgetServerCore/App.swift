@@ -48,12 +48,13 @@ public enum BudgetServerApp {
         let push = PushSender(settings: settings, transport: pushTransport ?? AHCTransport.shared)
         let morning = MorningSummary(api: api, store: store, sync: sync, settings: settings, push: push, logger: logger, clock: clock)
         let pace = PaceAlertSender(api: api, store: store, morning: morning, push: push, logger: logger, clock: clock)
+        let benefits = BenefitAlertSender(api: api, store: store, morning: morning, push: push, logger: logger, clock: clock)
         let alerts = ConnectionAlertSender(api: api, store: store, sync: sync, morning: morning, push: push, settings: settings, logger: logger, clock: clock)
         let reconnects = ReconnectSessions(store: store, sync: sync, providers: providers, sealer: sealer, settings: settings, logger: logger, clock: clock)
         let maintenance = PlaidMaintenance(api: api, store: store, sync: sync, providers: providers, sealer: sealer, settings: settings,
                                            logger: logger, clock: clock)
         let access = AccessWatch(store: store, morning: morning, push: push, logger: logger, clock: clock)
-        return (BudgetService(api: api, store: store, sync: sync, morning: morning, pace: pace, config: config, sealer: sealer, providers: providers,
+        return (BudgetService(api: api, store: store, sync: sync, morning: morning, pace: pace, benefits: benefits, config: config, sealer: sealer, providers: providers,
                               settings: settings, logger: logger, alerts: alerts, reconnects: reconnects, plaidMaintenance: maintenance,
                               statementIDs: StatementIDKeys.make(sealer: sealer, persistent: config.database != nil), access: access), postgres)
     }
@@ -141,6 +142,7 @@ public enum BudgetServerApp {
             Task { await service.sync.runScheduler() }
             Task { await service.morning.runScheduler() }
             Task { await service.pace.runScheduler() }
+            Task { await service.benefits.runScheduler() }
             // After prepare, so the ledger migrations have run first.
             Task { await service.alerts.runScheduler() }
             Task { await service.plaidMaintenance.runScheduler() }

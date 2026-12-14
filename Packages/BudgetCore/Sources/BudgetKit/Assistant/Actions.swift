@@ -300,6 +300,8 @@ public enum AppScreen: String, Hashable, Sendable, Codable, CaseIterable {
     case home, spending, ask, plan, activity, settings
     /// Recurring charges: subscriptions and bills.
     case recurring
+    /// Credit card benefits and targeted merchant offers.
+    case benefits
 }
 
 /// Client-only: moves the app to a screen. Never reaches the server.
@@ -354,6 +356,12 @@ public enum AppAction: Hashable, Sendable {
     case deletePlanScenario(DeletePlanScenario)
     /// "Did this stop?" from the recurring review; not a tool the assistant can call.
     case reviewRecurring(ReviewRecurring)
+    /// Credit card benefits and targeted card offers (server 0.7.0).
+    case saveCardBenefitProfile(SaveCardBenefitProfile)
+    case saveCardBenefit(SaveCardBenefit)
+    case removeCardBenefit(RemoveCardBenefit)
+    case markBenefitRedeemed(MarkBenefitRedeemed)
+    case saveCardOffer(SaveCardOffer)
     case navigate(Navigate)
 
     public var toolName: String {
@@ -382,6 +390,11 @@ public enum AppAction: Hashable, Sendable {
         case .savePlanScenario: "savePlanScenario"
         case .deletePlanScenario: "deletePlanScenario"
         case .reviewRecurring: "reviewRecurring"
+        case .saveCardBenefitProfile: "saveCardBenefitProfile"
+        case .saveCardBenefit: "saveCardBenefit"
+        case .removeCardBenefit: "removeCardBenefit"
+        case .markBenefitRedeemed: "markBenefitRedeemed"
+        case .saveCardOffer: "saveCardOffer"
         case .navigate: "navigate"
         }
     }
@@ -421,6 +434,7 @@ public enum AppAction: Hashable, Sendable {
         case "editTransactions": self = .editTransactions(try d.decode(EditTransactions.self, from: arguments))
         case "updateDecisionPolicy": self = .updateDecisionPolicy(try d.decode(UpdateDecisionPolicy.self, from: arguments))
         case "rememberFact": self = .rememberFact(try d.decode(RememberFact.self, from: arguments))
+        case "markBenefitRedeemed": self = .markBenefitRedeemed(try d.decode(MarkBenefitRedeemed.self, from: arguments))
         case "navigate": self = .navigate(try d.decode(Navigate.self, from: arguments))
         default: throw ToolArgumentError(tool: toolName, problems: ["\(toolName) is not a write or client tool"])
         }
@@ -455,6 +469,11 @@ public enum AppAction: Hashable, Sendable {
         case let .savePlanScenario(p): return try e.encode(p)
         case let .deletePlanScenario(p): return try e.encode(p)
         case let .reviewRecurring(p): return try e.encode(p)
+        case let .saveCardBenefitProfile(p): return try e.encode(p)
+        case let .saveCardBenefit(p): return try e.encode(p)
+        case let .removeCardBenefit(p): return try e.encode(p)
+        case let .markBenefitRedeemed(p): return try e.encode(p)
+        case let .saveCardOffer(p): return try e.encode(p)
         case let .navigate(p): return try e.encode(p)
         }
     }
@@ -490,6 +509,11 @@ extension AppAction: Codable {
         case "savePlanScenario": self = .savePlanScenario(try SavePlanScenario(from: decoder))
         case "deletePlanScenario": self = .deletePlanScenario(try DeletePlanScenario(from: decoder))
         case "reviewRecurring": self = .reviewRecurring(try ReviewRecurring(from: decoder))
+        case "saveCardBenefitProfile": self = .saveCardBenefitProfile(try SaveCardBenefitProfile(from: decoder))
+        case "saveCardBenefit": self = .saveCardBenefit(try SaveCardBenefit(from: decoder))
+        case "removeCardBenefit": self = .removeCardBenefit(try RemoveCardBenefit(from: decoder))
+        case "markBenefitRedeemed": self = .markBenefitRedeemed(try MarkBenefitRedeemed(from: decoder))
+        case "saveCardOffer": self = .saveCardOffer(try SaveCardOffer(from: decoder))
         case "navigate": self = .navigate(try Navigate(from: decoder))
         default:
             throw DecodingError.dataCorruptedError(forKey: .type, in: try decoder.container(keyedBy: Keys.self), debugDescription: "Unknown action \(type)")
@@ -524,6 +548,11 @@ extension AppAction: Codable {
         case let .savePlanScenario(p): try p.encode(to: encoder)
         case let .deletePlanScenario(p): try p.encode(to: encoder)
         case let .reviewRecurring(p): try p.encode(to: encoder)
+        case let .saveCardBenefitProfile(p): try p.encode(to: encoder)
+        case let .saveCardBenefit(p): try p.encode(to: encoder)
+        case let .removeCardBenefit(p): try p.encode(to: encoder)
+        case let .markBenefitRedeemed(p): try p.encode(to: encoder)
+        case let .saveCardOffer(p): try p.encode(to: encoder)
         case let .navigate(p): try p.encode(to: encoder)
         }
     }

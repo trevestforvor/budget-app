@@ -20,6 +20,8 @@ struct StoredDevice: Codable, Hashable, Sendable {
     var paceAlerts: PaceAlertPreferences?
     /// Pushes about bank connections; nil (any phone that registered) means on, only false turns them off.
     var connectionAlerts: Bool? = nil
+    /// Card benefit expiry (10d/5d/24h), missing credit (14d), and all-cadence reset preferences (0.7.0+).
+    var benefitAlerts: BenefitAlertPreferences? = nil
 }
 
 /// Yesterday's spending, sent to each phone at 9:30 in whatever time zone it last reported — so it follows a trip. The
@@ -107,6 +109,7 @@ public actor MorningSummary {
         // An app that doesn't send a choice (one from before pace alerts) leaves the last one standing.
         if let pace = r.paceAlerts { device.paceAlerts = pace }
         if let connections = r.connectionAlerts { device.connectionAlerts = connections }
+        if let benefits = r.benefitAlerts { device.benefitAlerts = benefits }
         device.updatedAt = clock()
         all.removeAll { $0.token == token }
         all.append(device)
@@ -117,7 +120,7 @@ public actor MorningSummary {
     func status(_ d: StoredDevice) async -> DeviceStatus {
         DeviceStatus(enabled: d.enabled, timeZone: d.timeZone, hour: d.hour, minute: d.minute, lastSentDay: d.lastSentDay, lastError: d.lastError,
                      pushConfigured: await credentials() != nil, paceAlerts: d.paceAlerts,
-                     connectionAlerts: d.connectionAlerts)
+                     connectionAlerts: d.connectionAlerts, benefitAlerts: d.benefitAlerts)
     }
 
     // MARK: Schedule
@@ -226,6 +229,7 @@ public actor MorningSummary {
                 // Dead for good: stop until the phone registers a new token.
                 device.enabled = false
                 device.paceAlerts = nil
+                device.benefitAlerts = nil
                 device.lastError = "APNs no longer accepts this phone's token (\(reason)). Turn the summary off and on again in Settings."
             case let .failed(message):
                 device.lastError = message

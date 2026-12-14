@@ -196,7 +196,7 @@ struct IDMigrationTests {
     func fieldCoverage() {
         // Fields holding an account or row id (as a value or a key). `renameIDs` must handle each one.
         let idBearing: Set<String> = ["accounts", "openingBalances", "transactions", "suggestions", "reviewReasons", "rules", "cardBills", "holdings",
-                                      "possibleDuplicates", "mergeLog", "pendingMisses"]
+                                      "possibleDuplicates", "mergeLog", "pendingMisses", "cardBenefitProfiles", "benefitRedemptionMarks", "cardOffers"]
         let idFree: Set<String> = ["categories", "monthlyTargets", "decisionPolicy", "merchantTargets", "monthlySavings", "merchantAliases",
                                    "forgottenMerchants", "upgrades", "recurringChoices", "assistantMemories", "manualAssets", "planScenarios",
                                    "recurringReviews"]

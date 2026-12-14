@@ -38,6 +38,32 @@ extension DemoToolbox {
         } else {
             o["monthlyCap"] = .string("none set")
         }
+        let perks = ledger.cardBenefits(forMerchant: m.merchant)
+        if !perks.benefits.isEmpty {
+            o["activeCardBenefits"] = .array(perks.benefits.map { st in
+                figures.append(Figure(id: "perk-\(st.benefit.id)", label: "\(st.cardName) · \(st.benefit.name)", detail: "Remaining", value: st.remaining))
+                return .object([
+                    "cardName": .string(st.cardName),
+                    "name": .string(st.benefit.name),
+                    "remaining": .string(st.remaining.display),
+                    "state": .string(st.state.rawValue),
+                    "daysLeft": .number(Double(st.daysLeft)),
+                ])
+            })
+        }
+        if !perks.offers.isEmpty {
+            o["cardOffers"] = .array(perks.offers.map { p in
+                if let reward = p.offer.maxReward ?? p.offer.rewardAmount {
+                    figures.append(Figure(id: "offer-\(p.offer.id)", label: "\(p.cardName) offer", detail: p.offer.headline, value: reward))
+                }
+                return .object([
+                    "cardName": .string(p.cardName),
+                    "headline": .string(p.offer.headline),
+                    "status": .string(p.offer.status.rawValue),
+                    "spentTowardOffer": .string(p.spentTowardOffer.display),
+                ])
+            })
+        }
         return (.object(o), figures)
     }
 

@@ -11,6 +11,9 @@ Conventions: JSON; dates are ISO-8601; money is `{"minor": 123456, "currency": "
 | Method | Path | Tool behind it | Returns |
 |---|---|---|---|
 | GET | `/v1/overview` | several | `Overview`: cash, 30-day change, 90-day trend, month spent/income, review count, flex budget, insights, recent rows, accounts, and `attention`, `balances`, `lastSevenDays` ([below](#home-the-budget-month-and-history)) |
+| GET | `/v1/benefits` | `cardBenefits` | `CardBenefitsSummary` contains profiles, cards awaiting setup, suggested fees, templates, active cycles, matched credits and merchant offers. See [Card benefits](CARD-BENEFITS.md). |
+| GET | `/v1/alerts/benefits` | — | `BenefitAlerts` contains upcoming renewals, expiring perks and offers, missing credits and resets. |
+| POST | `/v1/benefits/portal-sync` | — | `PortalSyncPayload` for one reviewed card. Returns `PortalSyncReport` with the account ID and counts. A mismatched issuer or suffix, unknown credit account, hidden card or empty import returns 422. |
 | GET | `/v1/budget?month=2026-09` | `flexBudget` + `sumByCategory` | `BudgetMonth`: one month of the budget ([below](#home-the-budget-month-and-history)). Without `month`, this month; a past month is worked out as of its end; a month that hasn't started, or isn't written `YYYY-MM`, is a 422 |
 | GET | `/v1/categories` | — | `[BudgetCategory]`, merged-away ones included with `isArchived` ([below](#categories)) |
 | GET | `/v1/categories/{categoryID}/history?months=12` | — | `CategoryHistory`: the category's months against today's target, with its average ([below](#home-the-budget-month-and-history)). `months` defaults to 12, at most 36; 404 for an unknown category, 422 for money-in categories (Income, card rewards) and Transfer, 400 for a `months` that isn't a whole number of 1 or more |

@@ -43,6 +43,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             MainActor.assumeIsolated {
                 if payload["kind"] == "pace" {
                     MorningSummaryModel.shared.openPace(payload)
+                } else if payload["kind"] == "benefits" {
+                    MorningSummaryModel.shared.openBenefit(payload)
                 } else if payload["kind"] == "connection" {
                     MorningSummaryModel.shared.openConnection(payload)
                 } else if let day = payload["day"] {

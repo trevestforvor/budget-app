@@ -74,6 +74,8 @@ public enum SavedRead: Hashable, Sendable {
     case upcoming(days: Int)
     /// `GET /v1/holdings` (server 0.6.0).
     case holdings
+    /// `GET /v1/benefits` (server 0.7.0).
+    case cardBenefits
 
     var key: String {
         switch self {
@@ -98,6 +100,7 @@ public enum SavedRead: Hashable, Sendable {
         case let .monthlyRecap(month): "monthly-recap-\(month ?? "last")"
         case let .upcoming(days): "upcoming-\(days)"
         case .holdings: "holdings"
+        case .cardBenefits: "card-benefits"
         }
     }
 }
@@ -110,7 +113,7 @@ public protocol SavedCopies: Sendable {
 
 public struct CachingBudgetAPI: BudgetAPI {
     let upstream: any BudgetAPI
-    private let cache: ResponseCache
+    let cache: ResponseCache
     private let onFreshness: @Sendable (Freshness) -> Void
 
     public init(upstream: any BudgetAPI, cache: ResponseCache, onFreshness: @escaping @Sendable (Freshness) -> Void = { _ in }) {
@@ -194,8 +197,27 @@ public struct CachingBudgetAPI: BudgetAPI {
     public func serverStatus() async throws -> ServerStatus { try await read(.status) { try await upstream.serverStatus() } }
     /// A sync is a write: it always goes to the server.
     public func syncNow() async throws -> [LinkSyncResult] { try await upstream.syncNow() }
-    public func perform(_ action: AppAction) async throws -> ActionResult { try await upstream.perform(action) }
-    public func perform(_ action: AppAction, basis: String?) async throws -> ActionResult { try await upstream.perform(action, basis: basis) }
+    public func perform(_ action: AppAction) async throws -> ActionResult {
+        let result = try await upstream.perform(action)
+        await invalidateAfterAction(action)
+        return result
+    }
+
+    public func perform(_ action: AppAction, basis: String?) async throws -> ActionResult {
+        let result = try await upstream.perform(action, basis: basis)
+        await invalidateAfterAction(action)
+        return result
+    }
+
+    private func invalidateAfterAction(_ action: AppAction) async {
+        switch action {
+        case .saveCardBenefitProfile, .saveCardBenefit, .removeCardBenefit, .markBenefitRedeemed, .saveCardOffer:
+            await cache.remove(SavedRead.cardBenefits.key)
+            await cache.remove(SavedRead.checkup.key)
+        default:
+            break
+        }
+    }
     /// A write: the saved overview and status name the account the old way, so they're dropped.
     public func updateAccount(id: String, _ change: AccountChange) async throws -> AccountChangeResult {
         let result = try await upstream.updateAccount(id: id, change)

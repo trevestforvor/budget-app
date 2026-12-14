@@ -48,7 +48,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUDGET_BUNDLE_PREFIX).budget
         PRODUCT_NAME: Budget
-        MARKETING_VERSION: "0.6.1"
+        MARKETING_VERSION: "0.7.1"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Budget
@@ -72,6 +72,7 @@ targets:
     platform: iOS
     sources:
       - UITests
+      - App/Features/Benefits/PortalPageReader.swift
     configFiles:
       Debug: Config/Budget.xcconfig
       Release: Config/Budget.xcconfig

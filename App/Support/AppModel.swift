@@ -44,6 +44,8 @@ final class AppModel {
     var selectedTab: AppTab = .home
     var showsSettings = false
     var showsCheckup = false
+    /// Card benefits and offers screen, pushed from Home, Spending, or Settings.
+    var showsBenefits = false
     /// Net worth over time, pushed on Home (from its balances).
     var showsNetWorth = false
     /// Opportunity cost, over whichever tab is showing.
@@ -239,6 +241,12 @@ final class AppModel {
         case .recurring:
             spendingRoute = SpendingRoute(showsRecurring: true)
             selectedTab = .spending
+        case .benefits:
+            showsSettings = false
+            showsCheckup = false
+            showsNetWorth = false
+            selectedTab = .home
+            showsBenefits = true
         case .ask: selectedTab = .ask
         case .plan:
             planHorizon = destination.horizonMonths
@@ -304,6 +312,8 @@ extension AppAction {
         case .saveManualAsset, .removeManualAsset: ServerStatus.netWorthSince
         case .savePlanScenario, .deletePlanScenario: ServerStatus.planScenariosSince
         case .reviewRecurring: ServerStatus.recurringReviewSince
+        case .saveCardBenefitProfile, .saveCardBenefit, .removeCardBenefit, .markBenefitRedeemed, .saveCardOffer:
+            ServerStatus.cardBenefitsSince
         default: nil
         }
     }
